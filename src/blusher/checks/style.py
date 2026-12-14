@@ -5,8 +5,8 @@ starts with a docstring, every function signature says what it takes and returns
 line above it, a line stays inside the configured length, a comment and a docstring paragraph end in a
 sentence ending, a module constant sits above the functions, and no block is a wall of statements.
 
-The rules are Blusher's own versioned promise, seeded from the house style of the repository it grew
-out of. A file that cannot be parsed is a finding, never a silent skip.
+The rules are Blusher's own versioned promise. A source that cannot be read or parsed is a finding,
+never a silent skip.
 """
 
 from __future__ import annotations
@@ -15,10 +15,10 @@ import ast
 import io
 import re
 import tokenize
-from pathlib import Path
+
 from blusher.findings import Finding
 from blusher.settings import DEFAULT_LINE_LENGTH
-from blusher.sources import as_display_path, read_text
+from blusher.sources import Source
 
 BRANCH_KEYWORDS = {"elif", "else", "except", "finally"}
 IGNORED_TOKEN_TYPES = {
@@ -53,45 +53,72 @@ class ParsedSource:
         self.tree = tree
         self.tokens = tokens
 
-    def finding(self, line: int, message: str, column: int = 1) -> Finding:
-        """A `style` finding at a line of this file."""
-        return Finding("style", self.display_path, line, column, message)
+    def finding(
+        self, line: int, rule: str, message: str, column: int = 1
+    ) -> Finding:
+        """A `style` finding at a line of this file, named by its rule id."""
+        return Finding("style", rule, self.display_path, line, column, message)
 
 
 def run(
-    root: Path, files: list[Path], config: object | None = None
+    sources: list[Source], config: object | None = None
 ) -> list[Finding]:
-    """Every style finding in the given files."""
+    """Every style finding in the given sources."""
     line_length = getattr(config, "line_length", DEFAULT_LINE_LENGTH)
+
+    return [
+        finding
+        for source in sources
+        for finding in source_findings(source, line_length)
+        if finding.rule not in source.ignored
+    ]
+
+
+def source_findings(source: Source, line_length: int) -> list[Finding]:
+    """Every style finding in one source, before the overrides of its path are applied."""
+    if source.text is None:
+        return [
+            Finding(
+                "style",
+                "unreadable",
+                source.display,
+                1,
+                1,
+                f"cannot read the file: {source.error}",
+            )
+        ]
+
+    try:
+        tree = ast.parse(source.text)
+        tokens = list(
+            tokenize.generate_tokens(io.StringIO(source.text).readline)
+        )
+
+    except (SyntaxError, tokenize.TokenError) as error:
+        line = getattr(error, "lineno", 1) or 1
+
+        return [
+            Finding(
+                "style",
+                "syntax",
+                source.display,
+                line,
+                1,
+                f"cannot parse the file: {error}",
+            )
+        ]
+
+    parsed = ParsedSource(source.display, source.text.split("\n"), tree, tokens)
     findings: list[Finding] = []
+    findings.extend(module_docstring(parsed))
+    findings.extend(type_hints(parsed))
+    findings.extend(blank_line_before_branches(parsed))
+    findings.extend(long_lines(parsed, line_length))
 
-    for path in files:
-        display_path = as_display_path(root, path)
-
-        try:
-            text = read_text(path)
-            tree = ast.parse(text)
-            tokens = list(
-                tokenize.generate_tokens(io.StringIO(text).readline)
-            )
-
-        except (OSError, SyntaxError, tokenize.TokenError) as error:
-            line = getattr(error, "lineno", 1) or 1
-            findings.append(
-                Finding("style", display_path, line, 1, f"cannot parse the file: {error}")
-            )
-            continue
-
-        source = ParsedSource(display_path, text.split("\n"), tree, tokens)
-        findings.extend(module_docstring(source))
-        findings.extend(type_hints(source))
-        findings.extend(blank_line_before_branches(source))
-        findings.extend(long_lines(source, line_length))
-
-        findings.extend(comment_periods(source))
-        findings.extend(docstring_periods(source))
-        findings.extend(constants_above_functions(source))
-        findings.extend(statement_walls(source))
+    findings.extend(comment_periods(parsed))
+    findings.extend(docstring_periods(parsed))
+    findings.extend(constants_above_functions(parsed))
+    findings.extend(statement_walls(parsed))
 
     return findings
 
@@ -124,7 +151,9 @@ def function_arguments(
 def module_docstring(source: ParsedSource) -> list[Finding]:
     """A module that has code starts with a docstring."""
     if source.tree.body and ast.get_docstring(source.tree) is None:
-        return [source.finding(1, "start the module with a docstring")]
+        return [
+            source.finding(1, "module-docstring", "start the module with a docstring")
+        ]
 
     return []
 
@@ -144,6 +173,7 @@ def type_hints(source: ParsedSource) -> list[Finding]:
             findings.append(
                 source.finding(
                     function.lineno,
+                    "type-hints",
                     f"`{function.name}` has no type hint for {', '.join(missing)}",
                 )
             )
@@ -151,7 +181,9 @@ def type_hints(source: ParsedSource) -> list[Finding]:
         if function.returns is None:
             findings.append(
                 source.finding(
-                    function.lineno, f"`{function.name}` has no return type hint"
+                    function.lineno,
+                    "type-hints",
+                    f"`{function.name}` has no return type hint",
                 )
             )
 
@@ -185,7 +217,9 @@ def blank_line_before_branches(source: ParsedSource) -> list[Finding]:
             if not has_blank_line_above(source.lines, token.start[0]):
                 findings.append(
                     source.finding(
-                        token.start[0], f"put a blank line before `{token.string}`"
+                        token.start[0],
+                        "blank-before-branch",
+                        f"put a blank line before `{token.string}`",
                     )
                 )
 
@@ -199,6 +233,7 @@ def long_lines(source: ParsedSource, line_length: int) -> list[Finding]:
     return [
         source.finding(
             number,
+            "line-length",
             f"the line is {len(line)} characters; keep it at {line_length} or fewer",
             line_length + 1,
         )
@@ -263,7 +298,9 @@ def comment_periods(source: ParsedSource) -> list[Finding]:
             continue
 
         findings.append(
-            source.finding(last.start[0], "end the comment with a period")
+            source.finding(
+                last.start[0], "comment-period", "end the comment with a period"
+            )
         )
 
     return findings
@@ -326,6 +363,7 @@ def docstring_periods(source: ParsedSource) -> list[Finding]:
             findings.append(
                 source.finding(
                     docstring_line(node),
+                    "docstring-period",
                     f'end the docstring paragraph "{last_line}" with a period',
                 )
             )
@@ -356,28 +394,6 @@ def constant_target_ids(tree: ast.Module) -> set[int]:
                 target_ids.update(id(node) for node in ast.walk(target))
 
     return target_ids
-
-
-def bound_names(tree: ast.Module) -> list[tuple[int, str, bool]]:
-    """Every name the file binds as (line, name, may_be_constant)."""
-    constant_ids = constant_target_ids(tree)
-    names: list[tuple[int, str, bool]] = []
-
-    for function in function_nodes(tree):
-        names.append((function.lineno, function.name, False))
-        names.extend(
-            (parameter.lineno, parameter.arg, False)
-            for parameter in function_arguments(function)
-        )
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-            names.append((node.lineno, node.id, id(node) in constant_ids))
-
-        elif isinstance(node, ast.ExceptHandler) and node.name:
-            names.append((node.lineno, node.name, False))
-
-    return names
 
 
 def is_constant_assignment(statement: ast.stmt) -> bool:
@@ -426,7 +442,9 @@ def constants_above_functions(source: ParsedSource) -> list[Finding]:
 
             findings.append(
                 source.finding(
-                    statement.lineno, "move the constant above the functions"
+                    statement.lineno,
+                    "constants-above-functions",
+                    "move the constant above the functions",
                 )
             )
 
@@ -488,6 +506,7 @@ def statement_walls(source: ParsedSource) -> list[Finding]:
                 findings.append(
                     source.finding(
                         run_start.lineno,
+                        "statement-wall",
                         f"more than {MAX_STATEMENTS_WITHOUT_BLANK_LINE} statements in a "
                         "row; put a blank line between steps",
                     )

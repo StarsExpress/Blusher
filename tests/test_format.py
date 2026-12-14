@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from blusher.checks import format as format_check
+from blusher.sources import Source
 
 
 def messages(text: str) -> list[str]:
-    """The messages the format check reports for one file's text."""
-    return [
-        finding.message for finding in format_check.check_text("module.py", text)
-    ]
+    """The messages the format check reports for one source's text."""
+    findings = format_check.run([Source("module.py", text)])
+
+    return [finding.message for finding in findings]
 
 
 def test_a_clean_file_reports_nothing() -> None:
@@ -46,8 +47,22 @@ def test_a_file_with_two_final_newlines_is_reported() -> None:
     assert messages("value = 1\n\n") == ["end the file with exactly one newline"]
 
 
-def test_an_unreadable_file_is_a_finding(tmp_path) -> None:
-    findings = format_check.run(tmp_path, [tmp_path / "missing.py"], None)
+def test_a_finding_names_its_rule() -> None:
+    findings = format_check.run([Source("module.py", "value = 1  \n")])
+
+    assert findings[0].rule == "trailing-whitespace"
+    assert "[format:trailing-whitespace]" in findings[0].render()
+
+
+def test_an_unreadable_source_is_a_finding() -> None:
+    findings = format_check.run([Source("missing.py", None, "No such file")])
 
     assert len(findings) == 1
+    assert findings[0].rule == "unreadable"
     assert "cannot read the file" in findings[0].message
+
+
+def test_an_ignored_rule_is_dropped() -> None:
+    source = Source("module.py", "value = 1  \n", ignored=frozenset({"trailing-whitespace"}))
+
+    assert format_check.run([source]) == []

@@ -1,7 +1,8 @@
 """The `names` check: every name a file binds is spelled the way Python spells it.
 
 A function is `snake_case`, a class is `CapWords`, a bound name is not a known abbreviation, and no
-bound name hides a builtin one. A file that cannot be parsed is a finding, never a silent skip.
+bound name hides a builtin one. A source that cannot be read or parsed is a finding, never a silent
+skip.
 """
 
 from __future__ import annotations
@@ -9,10 +10,9 @@ from __future__ import annotations
 import ast
 import builtins
 import re
-from pathlib import Path
 
 from blusher.findings import Finding
-from blusher.sources import as_display_path, read_text
+from blusher.sources import Source
 
 SNAKE_CASE_PATTERN = re.compile(r"^_*[a-z][a-z0-9_]*_*$")
 CAP_WORDS_PATTERN = re.compile(r"^_*[A-Z][A-Za-z0-9]*$")
@@ -47,27 +47,49 @@ FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 def run(
-    root: Path, files: list[Path], config: object | None = None
+    sources: list[Source], config: object | None = None
 ) -> list[Finding]:
-    """Every naming finding in the given files."""
-    findings: list[Finding] = []
+    """Every naming finding in the given sources."""
+    return [
+        finding
+        for source in sources
+        for finding in source_findings(source)
+        if finding.rule not in source.ignored
+    ]
 
-    for path in files:
-        display_path = as_display_path(root, path)
 
-        try:
-            tree = ast.parse(read_text(path))
-
-        except (OSError, SyntaxError) as error:
-            line = getattr(error, "lineno", 1) or 1
-            findings.append(
-                Finding("names", display_path, line, 1, f"cannot parse the file: {error}")
+def source_findings(source: Source) -> list[Finding]:
+    """Every naming finding in one source, before the overrides of its path are applied."""
+    if source.text is None:
+        return [
+            Finding(
+                "names",
+                "unreadable",
+                source.display,
+                1,
+                1,
+                f"cannot read the file: {source.error}",
             )
-            continue
+        ]
 
-        findings.extend(tree_findings(display_path, tree))
+    try:
+        tree = ast.parse(source.text)
 
-    return findings
+    except SyntaxError as error:
+        line = getattr(error, "lineno", 1) or 1
+
+        return [
+            Finding(
+                "names",
+                "syntax",
+                source.display,
+                line,
+                1,
+                f"cannot parse the file: {error}",
+            )
+        ]
+
+    return tree_findings(source.display, tree)
 
 
 def tree_findings(display_path: str, tree: ast.Module) -> list[Finding]:
@@ -76,7 +98,9 @@ def tree_findings(display_path: str, tree: ast.Module) -> list[Finding]:
     findings.extend(definition_findings(display_path, tree))
     findings.extend(binding_findings(display_path, tree))
 
-    return sorted(findings, key=lambda finding: (finding.line, finding.column, finding.message))
+    return sorted(
+        findings, key=lambda finding: (finding.line, finding.column, finding.message)
+    )
 
 
 def definition_findings(display_path: str, tree: ast.Module) -> list[Finding]:
@@ -89,6 +113,7 @@ def definition_findings(display_path: str, tree: ast.Module) -> list[Finding]:
                 findings.append(
                     Finding(
                         "names",
+                        "snake-case",
                         display_path,
                         node.lineno,
                         node.col_offset + 1,
@@ -101,6 +126,7 @@ def definition_findings(display_path: str, tree: ast.Module) -> list[Finding]:
                 findings.append(
                     Finding(
                         "names",
+                        "cap-words",
                         display_path,
                         node.lineno,
                         node.col_offset + 1,
@@ -114,7 +140,6 @@ def definition_findings(display_path: str, tree: ast.Module) -> list[Finding]:
 def binding_findings(display_path: str, tree: ast.Module) -> list[Finding]:
     """Bound names spell out their words, and none of them hides a builtin."""
     findings: list[Finding] = []
-    constant_ids = constant_target_ids(tree)
 
     for line, name, column, may_be_constant in bound_names(tree):
         if name == "_":
@@ -127,6 +152,7 @@ def binding_findings(display_path: str, tree: ast.Module) -> list[Finding]:
             findings.append(
                 Finding(
                     "names",
+                    "abbreviation",
                     display_path,
                     line,
                     column,
@@ -138,6 +164,7 @@ def binding_findings(display_path: str, tree: ast.Module) -> list[Finding]:
             findings.append(
                 Finding(
                     "names",
+                    "builtin-shadow",
                     display_path,
                     line,
                     column,

@@ -1,39 +1,43 @@
-"""The `format` check: whitespace no human would leave behind, on files that do not need a tree.
+"""The `format` check: whitespace no human would leave behind, on text a formatter would rewrite.
 
 These are the differences a formatter removes: trailing spaces, tabs used as indentation, carriage
 returns, more than two blank lines in a row, and a file that does not end in exactly one newline. A
-file that cannot be read is a finding, not a silent skip.
+source whose text could not be read is a finding, not a silent skip.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from blusher.findings import Finding
-from blusher.sources import as_display_path, read_text
+from blusher.sources import Source
 
 MAXIMUM_BLANK_LINES = 2
 
 
 def run(
-    root: Path, files: list[Path], config: object | None = None
+    sources: list[Source], config: object | None = None
 ) -> list[Finding]:
-    """Every whitespace finding in the given files."""
+    """Every whitespace finding in the given sources."""
     findings: list[Finding] = []
 
-    for path in files:
-        display_path = as_display_path(root, path)
-
-        try:
-            text = read_text(path)
-
-        except OSError as error:
+    for source in sources:
+        if source.text is None:
             findings.append(
-                Finding("format", display_path, 1, 1, f"cannot read the file: {error}")
+                Finding(
+                    "format",
+                    "unreadable",
+                    source.display,
+                    1,
+                    1,
+                    f"cannot read the file: {source.error}",
+                )
             )
             continue
 
-        findings.extend(check_text(display_path, text))
+        findings.extend(
+            finding
+            for finding in check_text(source.display, source.text)
+            if finding.rule not in source.ignored
+        )
 
     return findings
 
@@ -59,6 +63,7 @@ def line_findings(display_path: str, lines: list[str]) -> list[Finding]:
             findings.append(
                 Finding(
                     "format",
+                    "trailing-whitespace",
                     display_path,
                     number,
                     len(line.rstrip(" \t")) + 1,
@@ -72,6 +77,7 @@ def line_findings(display_path: str, lines: list[str]) -> list[Finding]:
             findings.append(
                 Finding(
                     "format",
+                    "tab-indentation",
                     display_path,
                     number,
                     indentation.index("\t") + 1,
@@ -83,6 +89,7 @@ def line_findings(display_path: str, lines: list[str]) -> list[Finding]:
             findings.append(
                 Finding(
                     "format",
+                    "crlf-line-ending",
                     display_path,
                     number,
                     len(line),
@@ -103,6 +110,7 @@ def line_findings(display_path: str, lines: list[str]) -> list[Finding]:
             findings.append(
                 Finding(
                     "format",
+                    "blank-line-run",
                     display_path,
                     blank_run_start,
                     1,
@@ -126,13 +134,21 @@ def file_end_findings(
         column = len(lines[-1]) + 1 if lines else 1
 
         return [
-            Finding("format", display_path, last_number, column, "end the file with a newline")
+            Finding(
+                "format",
+                "final-newline",
+                display_path,
+                last_number,
+                column,
+                "end the file with a newline",
+            )
         ]
 
     if text.endswith("\n\n"):
         return [
             Finding(
                 "format",
+                "final-newline",
                 display_path,
                 last_number,
                 1,

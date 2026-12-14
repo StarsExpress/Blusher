@@ -22,7 +22,7 @@ from typing import Any
 from blusher.checks import CHECKS
 from blusher.config import ConfigError, config_file, load_config
 from blusher.findings import Finding, sorted_findings
-from blusher.sources import python_files
+from blusher.sources import load_sources, python_files
 
 STATE_DIRECTORY_VARIABLE = "BLUSHER_HOOK_STATE_DIR"
 DEFAULT_STATE_DIRECTORY = Path(tempfile.gettempdir()) / "blusher_hook"
@@ -158,9 +158,9 @@ def run_hook() -> dict[str, Any] | None:
         return {"systemMessage": f"Blusher could not run: {error}"}
 
     findings: list[Finding] = []
-    files = python_files(root, config.exclude)
+    sources = load_sources(root, python_files(root, config.exclude), config)
 
     for name in config.checks:
-        findings.extend(CHECKS[name](root, files, config))
+        findings.extend(CHECKS[name](sources, config))
 
     return decide(root, sorted_findings(findings), bool(event.get("stop_hook_active")))
