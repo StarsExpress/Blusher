@@ -1,0 +1,19 @@
+{
+  "name": "blusher",
+  "displayName": "Blusher",
+  "version": "0.1.0",
+  "description": "Checks a repository's formatting, style and naming, as a CLI and a Stop hook, and says so once when a change gets one wrong.",
+  "author": {
+    "name": "StarsExpress"
+  },
+  "homepage": "https://github.com/StarsExpress/Blusher",
+  "repository": "https://github.com/StarsExpress/Blusher",
+  "keywords": [
+    "format",
+    "style",
+    "naming",
+    "lint",
+    "hooks"
+  ],
+  "license": "MIT"
+}

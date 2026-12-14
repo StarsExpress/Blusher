@@ -1,0 +1,14 @@
+{
+  "name": "blusher",
+  "owner": {
+    "name": "StarsExpress"
+  },
+  "plugins": [
+    {
+      "name": "blusher",
+      "source": "./",
+      "description": "Checks a repository's formatting, style and naming, as a CLI and a Stop hook, and says so once when a change gets one wrong."
+    }
+  ],
+  "description": "Blusher: the appearance checks a repository runs on itself."
+}

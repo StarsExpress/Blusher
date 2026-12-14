@@ -1,0 +1,44 @@
+# blusher: the appearance checks a repository runs on itself, as a CLI and a Stop hook.
+#
+# Install into the Python that runs the hook (pinned by tag in each project's requirements-dev.txt):
+#     see the "Install" section of README.md, the one place that names the current tag.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blusher"
+dynamic = ["version"]
+description = "Formatting, style and naming checks for a repository, as a CLI and a Stop hook."
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+# tomllib is in the standard library from Python 3.11; older Pythons need tomli.
+dependencies = ['tomli>=2.0; python_version < "3.11"']
+
+[project.scripts]
+blusher = "blusher.cli:main"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://github.com/StarsExpress/Blusher"
+Issues = "https://github.com/StarsExpress/Blusher/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "blusher.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Blusher checks Blusher. Tests are left out because pytest's fixture names are not this
+# repository's to rename; the house style tool still checks them under its own rules.
+[tool.blusher]
+line-length = 120
+exclude = ["tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# `src` is the package; `.` lets the tests import the dev-only tools/ next to it.
+pythonpath = ["src", "."]
