@@ -83,3 +83,76 @@ def test_broken_toml_is_an_error(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="cannot read"):
         load_config(tmp_path)
+
+
+def test_overrides_are_parsed(tmp_path: Path) -> None:
+    config = (
+        "[tool.blusher]\n"
+        "[[tool.blusher.overrides]]\n"
+        'path = "tests/**"\n'
+        'ignore = ["type-hints", "abbreviation"]\n'
+    )
+    loaded = load_config(write_project(tmp_path, {}, config=config))
+
+    assert loaded.overrides[0].path == "tests/**"
+    assert loaded.overrides[0].ignore == ("type-hints", "abbreviation")
+    assert loaded.directory == tmp_path
+
+
+def test_an_unknown_key_in_an_override_is_an_error(tmp_path: Path) -> None:
+    config = (
+        "[tool.blusher]\n"
+        "[[tool.blusher.overrides]]\n"
+        'path = "tests/**"\n'
+        'ignore = ["type-hints"]\n'
+        'colour = "red"\n'
+    )
+
+    with pytest.raises(ConfigError, match="colour"):
+        load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_an_override_without_a_path_is_an_error(tmp_path: Path) -> None:
+    config = (
+        "[tool.blusher]\n"
+        "[[tool.blusher.overrides]]\n"
+        'ignore = ["type-hints"]\n'
+    )
+
+    with pytest.raises(ConfigError, match="non-empty path"):
+        load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_an_override_without_ignore_is_an_error(tmp_path: Path) -> None:
+    config = (
+        "[tool.blusher]\n"
+        "[[tool.blusher.overrides]]\n"
+        'path = "tests/**"\n'
+        "ignore = []\n"
+    )
+
+    with pytest.raises(ConfigError, match="non-empty list of rule ids"):
+        load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_an_unknown_rule_id_is_an_error_and_is_named(tmp_path: Path) -> None:
+    config = (
+        "[tool.blusher]\n"
+        "[[tool.blusher.overrides]]\n"
+        'path = "tests/**"\n'
+        'ignore = ["typo-rule"]\n'
+    )
+
+    with pytest.raises(ConfigError, match="typo-rule"):
+        load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_overrides_must_be_an_array(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="array of tables"):
+        load_config(write_project(tmp_path, {}, config="[tool.blusher]\noverrides = 1\n"))
+
+
+def test_a_version_0_1_table_still_works(tmp_path: Path) -> None:
+    loaded = load_config(write_project(tmp_path, {}, config="[tool.blusher]\n"))
+
+    assert loaded.overrides == ()

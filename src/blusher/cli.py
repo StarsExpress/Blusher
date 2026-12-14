@@ -1,11 +1,16 @@
 """The `blusher` command.
 
-    blusher check [PATH] [--format] [--style] [--names]
+    blusher check [TARGET] [--format] [--style] [--names]
+    blusher check --content --path PATH < file.py
     blusher hook
 
-`check` reads the target's nearest `[tool.blusher]` table and runs the selected checks over the Python
-files under the target. Exit code 0 = clean, 1 = findings, 2 = the checks could not run (no such path,
-a bad `[tool.blusher]` table). Code 2 means "did not run", never "clean".
+`check` reads the nearest `[tool.blusher]` table and runs the selected checks over the target. A file
+target is checked as that one file, named on purpose, so `exclude` does not skip it; a folder target is
+walked and `exclude` applies. `--content` checks text on stdin as the file `--path` names, for a write
+that has not landed yet.
+
+Exit codes: 0 = clean, 1 = findings, 2 = the checks could not run (no such path, no Python files, a bad
+table, unusable stdin). Code 2 means "did not run", never "clean".
 
 `hook` is what the Stop hooks call, both Claude Code's and the DSH bundle's: it reads the event on
 stdin, runs the configured checks in the session's folder, and prints its decision as JSON. It always
@@ -25,11 +30,11 @@ from blusher.config import Config, ConfigError, load_config
 from blusher.findings import Finding, sorted_findings
 from blusher.hook import run_hook
 from blusher.settings import CHECK_NAMES
-from blusher.sources import python_files
+from blusher.sources import Source, ignored_rules, load_sources, python_files
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """The argument parser for the one command a hook calls and the one a person calls."""
+    """The argument parser for the commands a hook and a person call."""
     parser = argparse.ArgumentParser(
         prog="blusher",
         description="Check a repository's formatting, style and naming.",
@@ -43,7 +48,11 @@ def build_parser() -> argparse.ArgumentParser:
         "check", help="run the checks over a file or a folder"
     )
     check.add_argument(
-        "path", nargs="?", default=".", type=Path, help="what to check (default: .)"
+        "target",
+        nargs="?",
+        default=None,
+        type=Path,
+        help="what to check (default: .)",
     )
     check.add_argument(
         "--format", action="store_true", help="check whitespace and line endings"
@@ -53,6 +62,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     check.add_argument(
         "--names", action="store_true", help="check how names are spelled"
+    )
+
+    check.add_argument(
+        "--content",
+        action="store_true",
+        help="check UTF-8 on stdin as the file --path names",
+    )
+    check.add_argument(
+        "--path",
+        dest="content_path",
+        type=Path,
+        default=None,
+        help="the path --content is checked as",
     )
 
     commands.add_parser("hook", help="the Stop hook: print a decision as JSON")
@@ -67,35 +89,89 @@ def selected_checks(options: argparse.Namespace) -> tuple[str, ...]:
     )
 
 
-def target_root(target: Path) -> Path:
-    """The folder a target names: itself when it is a folder, its parent when it is a file."""
-    resolved = target.resolve()
-
-    return resolved if resolved.is_dir() else resolved.parent
-
-
 def run_checks(
-    root: Path, config: Config, selected: tuple[str, ...]
-) -> tuple[list[Finding], int]:
-    """Run the selected checks over the root; returns the findings and how many files were read."""
-    files = python_files(root, config.exclude)
+    sources: list[Source], config: Config, selected: tuple[str, ...]
+) -> list[Finding]:
+    """Run the selected checks over the sources and return the findings in report order."""
+    names = selected or config.checks
     findings: list[Finding] = []
 
-    for name in selected:
-        findings.extend(CHECKS[name](root, files, config))
+    for name in names:
+        findings.extend(CHECKS[name](sources, config))
 
-    return sorted_findings(findings), len(files)
+    return sorted_findings(findings)
 
 
-def command_check(target: Path, selected: tuple[str, ...]) -> int:
-    """Run the checks and print either the findings or a clean line; returns the exit code."""
+def report(sources: list[Source], config: Config, selected: tuple[str, ...]) -> int:
+    """Print the findings, or the clean line, and return the exit code."""
+    findings = run_checks(sources, config, selected)
+
+    if findings:
+        for finding in findings:
+            print(finding.render())
+
+        print(f"blusher: {len(findings)} finding(s) in {len(sources)} file(s) checked")
+
+        return 1
+
+    print(f"blusher: clean, {len(sources)} file(s) checked")
+
+    return 0
+
+
+def command_check(options: argparse.Namespace) -> int:
+    """The `check` command: a target, or content on stdin, never both."""
+    selected = selected_checks(options)
+
+    if options.content:
+        return command_content(options, selected)
+
+    if options.content_path is not None:
+        print("blusher: --path is only used with --content", file=sys.stderr)
+
+        return 2
+
+    return command_target(options.target or Path("."), selected)
+
+
+def command_target(target: Path, selected: tuple[str, ...]) -> int:
+    """Check one named file, or walk a folder."""
     if not target.exists():
         print(f"blusher: no such path: {target}", file=sys.stderr)
 
         return 2
 
-    root = target_root(target)
+    if target.is_file():
+        return check_file_target(target, selected)
 
+    return check_folder_target(target, selected)
+
+
+def check_file_target(target: Path, selected: tuple[str, ...]) -> int:
+    """Check exactly the file the caller named, even when `exclude` would skip it in a walk."""
+    if target.suffix != ".py":
+        print(f"blusher: not a Python file: {target}", file=sys.stderr)
+
+        return 2
+
+    try:
+        config = load_config(target.parent)
+
+    except ConfigError as error:
+        print(f"blusher: {error}", file=sys.stderr)
+
+        return 2
+
+    resolved = target.resolve()
+    sources = load_sources(
+        target.parent, [resolved], config, {resolved: target.as_posix()}
+    )
+
+    return report(sources, config, selected)
+
+
+def check_folder_target(root: Path, selected: tuple[str, ...]) -> int:
+    """Walk the folder, honoring `exclude`, and refuse a folder with nothing to check."""
     try:
         config = load_config(root)
 
@@ -104,20 +180,54 @@ def command_check(target: Path, selected: tuple[str, ...]) -> int:
 
         return 2
 
-    names = selected or config.checks
-    findings, file_count = run_checks(root, config, names)
+    files = python_files(root, config.exclude)
 
-    if findings:
-        for finding in findings:
-            print(finding.render())
+    if not files:
+        print(f"blusher: no Python files under {root}", file=sys.stderr)
 
-        print(f"blusher: {len(findings)} finding(s) in {file_count} file(s) checked")
+        return 2
 
-        return 1
+    return report(load_sources(root, files, config), config, selected)
 
-    print(f"blusher: clean, {file_count} file(s) checked")
 
-    return 0
+def command_content(options: argparse.Namespace, selected: tuple[str, ...]) -> int:
+    """Check UTF-8 on stdin as the file `--path` names, without reading or writing that file."""
+    if options.target is not None:
+        print("blusher: --content takes no positional target", file=sys.stderr)
+
+        return 2
+
+    path = options.content_path
+
+    if path is None:
+        print("blusher: --content needs --path", file=sys.stderr)
+
+        return 2
+
+    if path.suffix != ".py":
+        print(f"blusher: --path must name a Python file: {path}", file=sys.stderr)
+
+        return 2
+
+    try:
+        text = sys.stdin.buffer.read().decode("utf-8")
+
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"blusher: cannot read stdin: {error}", file=sys.stderr)
+
+        return 2
+
+    try:
+        config = load_config(path.parent)
+
+    except ConfigError as error:
+        print(f"blusher: {error}", file=sys.stderr)
+
+        return 2
+
+    source = Source(path.as_posix(), text, "", ignored_rules(config, path))
+
+    return report([source], config, selected)
 
 
 def command_hook() -> int:
@@ -135,6 +245,6 @@ def main(arguments: list[str] | None = None) -> int:
     options = build_parser().parse_args(arguments)
 
     if options.command == "check":
-        return command_check(options.path, selected_checks(options))
+        return command_check(options)
 
     return command_hook()

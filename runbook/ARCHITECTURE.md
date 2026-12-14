@@ -31,8 +31,8 @@ reads no other tool's configuration: a project's appearance is its whole concern
 |---|---|
 | `cli.py` | the argument parser, `check` and `hook`, and the exit codes |
 | `config.py` | discovery and validation of `[tool.blusher]` |
-| `sources.py` | which files are read: Python only, skipped folders, `exclude` patterns |
-| `findings.py` | one `Finding`, its one-line form, its key and the report order |
+| `sources.py` | what a check reads: Python files, skipped folders, `exclude`, and each path's ignored rule ids |
+| `findings.py` | one `Finding` (check, rule, path, position, message), its one-line form, key and order |
 | `checks/format.py` | whitespace no formatter would leave behind |
 | `checks/style.py` | the rules a formatter cannot see |
 | `checks/names.py` | how functions, classes and bound names are spelled |
@@ -42,21 +42,39 @@ reads no other tool's configuration: a project's appearance is its whole concern
 
 ```mermaid
 flowchart TD
-    target[Target: file or folder] --> root[Root folder]
-    root --> config["Nearest pyproject.toml with [tool.blusher]"]
-    config -->|"none"| defaults[Defaults: length 100, all three checks]
-    config -->|"a table"| validate{Valid?}
+    target["Target: file, folder, or --content"] --> kind{Which?}
+    kind -->|"file"| one["That file only, exclude ignored"]
+    kind -->|"folder"| walk["Python files under it, minus exclude"]
+    kind -->|"--content"| stdin["stdin text, as the file --path names"]
+    one --> config["Nearest pyproject.toml above it"]
+    walk --> config
+    stdin --> config
+    config --> validate{Table valid?}
     validate -->|"no"| exit2["exit 2, stderr says why"]
-    validate -->|"yes"| files["Python files under root, minus exclude"]
-    defaults --> files
-    files --> run["Run the selected checks"]
+    validate -->|"yes"| ignore["Each path's matching overrides: rule ids off"]
+    ignore --> run["Run the selected checks"]
     run --> clean{Findings?}
-    clean -->|"none"| exit0["exit 0, 'clean'"]
+    clean -->|"none"| exit0["exit 0, the clean line"]
     clean -->|"some"| exit1["print each finding, exit 1"]
 ```
 
-The three checks see the same file list and each returns findings; `cli.py` sorts them by path, line,
-column, check and message, so two runs over one tree print the same report.
+Three ways in, one pipeline. A folder is walked and `exclude` applies. A named file is checked as that
+one file and `exclude` does not skip it, because the caller named it on purpose. `--content` reads stdin
+as the file `--path` names and writes nothing, for a write hook whose text has not landed yet.
+
+Every input becomes a `Source`: a display path, its text (or why it could not be read), and the rule ids
+its path's overrides switch off. The checks read sources and never the filesystem, so a file, a folder
+and stdin produce the same kind of finding.
+
+An override matches the path relative to the folder of the `pyproject.toml` that carries it, so
+`tests/**` means the same thing whether the target is the repository or `tests`. Every matching entry
+contributes its ids (a union). `exclude` runs first and removes the path; an override only removes named
+rules.
+
+The three checks see the same sources and each returns findings; `cli.py` sorts them by path, line,
+column, check, rule and message, so two runs over one tree print the same report. Every finding names a
+rule id, `[check:rule]`; the ids are a configuration contract, so an override can name one and a message
+rewrite cannot quietly change what an override means.
 
 ## The Stop Hook
 
@@ -81,8 +99,8 @@ A block puts `{"decision": "block", "reason": ...}` on stdout; a warning puts `{
 Either way the process exits 0: a hook with a non-zero exit reports itself as broken, not as a finding.
 
 The bridge the DSH bundle uses always sends `stop_hook_active: false`, so the cap cannot rely on the
-host. It does not need to: the signature file is the cap. That is why this hook needs no dispatcher: the signature
-file is the cap, and a second one would be a second rule to keep true.
+host. It does not need to: the signature file is the cap, and a second cap would be a second rule to
+keep true. That is why this hook needs no dispatcher.
 
 ## The Checks
 
@@ -95,12 +113,26 @@ file is the cap, and a second one would be a second rule to keep true.
 A file that cannot be read or parsed is a finding of the check that needed it, never a silent skip. The
 checks read Python files only; the product makes no claim about other languages in v0.
 
+The rule ids, in the order the report lists them:
+
+| Check | Rule ids |
+|---|---|
+| `format` | `trailing-whitespace`, `tab-indentation`, `crlf-line-ending`, `blank-line-run`, `final-newline` |
+| `style` | `module-docstring`, `type-hints`, `blank-before-branch`, `line-length`, `comment-period`, `docstring-period`, `constants-above-functions`, `statement-wall` |
+| `names` | `snake-case`, `cap-words`, `abbreviation`, `builtin-shadow` |
+
+`unreadable` and `syntax` are diagnostics rather than rules, with ids so an override can reach them.
+
 ## Configuration
 
 `[tool.blusher]` lives in a `pyproject.toml`, found by walking up from the target. The nearest table is
 used whole: no key is merged from a file farther up, because a merge is how a policy becomes a second
-implementation of resolution. `line-length`, `exclude` and `checks` are the keys; anything else is an
-error, and so is a value of the wrong type.
+implementation of resolution. `line-length`, `exclude`, `checks` and `overrides` are the keys; anything
+else is an error, and so is a value of the wrong type.
+
+`[[tool.blusher.overrides]]` entries are validated at load time: a `path` glob, a non-empty `ignore`
+list of known rule ids, and no other key. An unknown id stops the run, because a rule switched off by a
+typo must not look like a clean file.
 
 ## Packaging
 

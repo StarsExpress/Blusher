@@ -32,11 +32,14 @@ version = { attr = "blusher.__version__" }
 [tool.setuptools.packages.find]
 where = ["src"]
 
-# Blusher checks Blusher. Tests are left out because pytest's fixture names are not this
-# repository's to rename; the house style tool still checks them under its own rules.
+# Blusher checks Blusher, with the same four rule exemptions under tests/ that the house style tool
+# makes: pytest owns its fixture names, and a test has no signature to hint.
 [tool.blusher]
 line-length = 120
-exclude = ["tests"]
+
+[[tool.blusher.overrides]]
+path = "tests/**"
+ignore = ["type-hints", "abbreviation", "constants-above-functions", "statement-wall"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -19,6 +19,7 @@ This is what "done" means and what the repository's own Stop hook runs. The styl
 ```bash
 PYTHONPATH=src python3 -m blusher check .
 PYTHONPATH=src python3 -m blusher check src/blusher/cli.py --style
+PYTHONPATH=src python3 -m blusher check --content --path src/blusher/cli.py < /tmp/edit.py
 ```
 
 Blusher checks Blusher's own `[tool.blusher]` table this way; a finding is a bug in either the code or

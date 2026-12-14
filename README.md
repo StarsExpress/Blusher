@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.1.0-blue)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
@@ -23,7 +23,7 @@ that project uses without knowing about it.
 **As Python package** — this carries the checks the plugin calls, pinned to a tag:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.1.0"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.2.0"
 ```
 
 > [!IMPORTANT]
@@ -31,7 +31,7 @@ pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.1.0"
 > so in a `systemMessage` and exits 0 instead of blocking, because a missing installation is not a
 > finding.
 
-To try the package without choosing a version, leave the `@v0.1.0` off; pip then installs the tip of
+To try the package without choosing a version, leave the `@v0.2.0` off; pip then installs the tip of
 the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
 installed direct reference as satisfied:
 
@@ -63,8 +63,8 @@ blusher check src --style --names
 The command prints one line per finding, then a summary:
 
 ```text
-src/app.py:12:5: [style] `run` has no return type hint
-src/app.py:30:1: [format] remove the trailing whitespace
+src/app.py:12:5: [style:type-hints] `run` has no return type hint
+src/app.py:30:1: [format:trailing-whitespace] remove the trailing whitespace
 blusher: 2 finding(s) in 9 file(s) checked
 ```
 
@@ -74,7 +74,19 @@ blusher: 2 finding(s) in 9 file(s) checked
 | 1 | findings |
 | 2 | the checks could not run: no such path, or a `[tool.blusher]` table that cannot be used |
 
-Exit code 2 is not a clean result. A finding names its file, line, column and the check that found it.
+Exit code 2 is not a clean result. A finding names its file, line, column, the check and the rule.
+
+A file target is checked as that one file, even when `exclude` would skip it in a folder walk:
+
+```bash
+blusher check src/app.py
+```
+
+`--content` checks text that has not landed yet, as the file `--path` names; nothing is written:
+
+```bash
+blusher check --content --path src/app.py < /tmp/edit.py
+```
 
 ## Configure
 
@@ -96,6 +108,34 @@ checks = ["format", "style", "names"]
 
 An unknown key, an unknown check name, a value of the wrong type or broken TOML is an error, not a
 silent default.
+
+### Overrides
+
+`[[tool.blusher.overrides]]` switches individual rules off for a glob, without removing the path:
+
+```toml
+[[tool.blusher.overrides]]
+path = "tests/**"
+ignore = ["type-hints", "abbreviation", "constants-above-functions", "statement-wall"]
+```
+
+`path` is matched against the path relative to the folder of the `pyproject.toml` that carries the
+table, so a pattern means the same thing whichever folder is the target. Every matching entry
+contributes its ids (a union), and `exclude` still removes a path entirely. An unknown id, an unknown
+key, a missing `path` or `ignore` is an error: a rule switched off by a typo must not look like a clean
+file.
+
+### Rule ids
+
+A finding names its check and its rule, `[style:type-hints]`, and an override names the same ids.
+
+| Check | Rule ids |
+|---|---|
+| `format` | `trailing-whitespace`, `tab-indentation`, `crlf-line-ending`, `blank-line-run`, `final-newline` |
+| `style` | `module-docstring`, `type-hints`, `blank-before-branch`, `line-length`, `comment-period`, `docstring-period`, `constants-above-functions`, `statement-wall` |
+| `names` | `snake-case`, `cap-words`, `abbreviation`, `builtin-shadow` |
+
+A file that cannot be read or parsed reports `unreadable` or `syntax`; an override may ignore those too.
 
 ## The Checks
 
@@ -150,6 +190,12 @@ when the package is missing, so a plugin without its package never blocks a sess
 [`@deepseek-ai/dsh-hooks-claude-code`](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/experimental/hooks-claude-code/README.md).
 `dsh/README.md` has the two-step install. The bridge always reports `stop_hook_active: false`, so the
 hook owns the cap itself; no dispatcher is needed.
+
+## Upgrading From 0.1.0
+
+- A file target now checks exactly that file. Before, it checked every Python file in the file's folder.
+- Findings name their rule (`[check:rule]`), and an `overrides` array can switch one off for a path.
+- A 0.1.0 `[tool.blusher]` table keeps working; `overrides` is optional.
 
 ## Development
 

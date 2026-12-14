@@ -3,12 +3,16 @@
 Discovery walks up from the target folder until a `pyproject.toml` with a `[tool.blusher]` table is
 found; that table is used whole and no key is merged from a file farther up. A table that cannot be
 used is an error, never a silent default.
+
+`[[tool.blusher.overrides]]` entries switch individual rule ids off for a glob of paths; their patterns
+are matched against the path relative to the folder of the file that carries the table, so a pattern
+does not change meaning when a subfolder is the target.
 """
 
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -19,17 +23,29 @@ else:  # pragma: no cover
     import tomli as tomllib
 
 from blusher.checks import CHECKS
+from blusher.settings import (
+    DEFAULT_LINE_LENGTH,
+    KNOWN_RULE_IDS,
+    MINIMUM_LINE_LENGTH,
+)
 
 CONFIG_FILE_NAME = "pyproject.toml"
 TOOL_KEY = "tool"
 TABLE_KEY = "blusher"
-KNOWN_KEYS = {"line-length", "exclude", "checks"}
-DEFAULT_LINE_LENGTH = 100
-MINIMUM_LINE_LENGTH = 20
+KNOWN_KEYS = {"line-length", "exclude", "checks", "overrides"}
+OVERRIDE_KEYS = {"path", "ignore"}
 
 
 class ConfigError(Exception):
     """A `[tool.blusher]` table that cannot be used, carrying the message a user can act on."""
+
+
+@dataclass(frozen=True)
+class Override:
+    """One path-scoped ignore: a glob, and the rule ids it switches off under that glob."""
+
+    path: str
+    ignore: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -39,6 +55,8 @@ class Config:
     line_length: int = DEFAULT_LINE_LENGTH
     exclude: tuple[str, ...] = ()
     checks: tuple[str, ...] = tuple(CHECKS)
+    overrides: tuple[Override, ...] = ()
+    directory: Path | None = field(default=None, compare=False)
 
 
 def config_file(start: Path) -> Path | None:
@@ -120,9 +138,15 @@ def parse_table(table: dict[str, Any], path: Path) -> Config:
         )
 
     checks = table.get("checks", list(CHECKS))
-    unknown_checks = [
-        str(name) for name in checks if not isinstance(name, str) or name not in CHECKS
-    ] if isinstance(checks, list) else []
+    unknown_checks = (
+        [
+            str(name)
+            for name in checks
+            if not isinstance(name, str) or name not in CHECKS
+        ]
+        if isinstance(checks, list)
+        else []
+    )
 
     if not isinstance(checks, list) or not checks or unknown_checks:
         raise ConfigError(
@@ -135,4 +159,61 @@ def parse_table(table: dict[str, Any], path: Path) -> Config:
         line_length=line_length,
         exclude=tuple(exclude),
         checks=tuple(checks),
+        overrides=parse_overrides(table.get("overrides", []), path),
+        directory=path.parent,
     )
+
+
+def parse_overrides(value: Any, path: Path) -> tuple[Override, ...]:
+    """Validate `[[tool.blusher.overrides]]` and turn every entry into an `Override`."""
+    if not isinstance(value, list):
+        raise ConfigError(
+            f"overrides in [tool.blusher] of {path} must be an array of tables"
+        )
+
+    overrides: list[Override] = []
+
+    for index, entry in enumerate(value, start=1):
+        overrides.append(parse_override(entry, path, index))
+
+    return tuple(overrides)
+
+
+def parse_override(entry: Any, path: Path, index: int) -> Override:
+    """Validate one override table; every problem names the entry by position."""
+    if not isinstance(entry, dict):
+        raise ConfigError(
+            f"overrides[{index}] in [tool.blusher] of {path} must be a table"
+        )
+
+    unknown = sorted(set(entry) - OVERRIDE_KEYS)
+
+    if unknown:
+        raise ConfigError(
+            f"unknown key(s) in overrides[{index}] of {path}: {', '.join(unknown)}; "
+            f"the keys are {', '.join(sorted(OVERRIDE_KEYS))}"
+        )
+
+    pattern = entry.get("path")
+
+    if not isinstance(pattern, str) or not pattern:
+        raise ConfigError(
+            f"overrides[{index}] in [tool.blusher] of {path} needs a non-empty path glob"
+        )
+
+    ignore = entry.get("ignore")
+    known = sorted(KNOWN_RULE_IDS)
+    unknown_rules = (
+        [str(rule) for rule in ignore if not isinstance(rule, str) or rule not in KNOWN_RULE_IDS]
+        if isinstance(ignore, list)
+        else []
+    )
+
+    if not isinstance(ignore, list) or not ignore or unknown_rules:
+        raise ConfigError(
+            f"ignore in overrides[{index}] of {path} must be a non-empty list of rule ids"
+            + (f"; unknown: {', '.join(unknown_rules)}" if unknown_rules else "")
+            + f"; the ids are {', '.join(known)}"
+        )
+
+    return Override(path=pattern, ignore=tuple(ignore))

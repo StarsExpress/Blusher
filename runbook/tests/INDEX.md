@@ -10,6 +10,7 @@ One page per test script. A new script needs its page here and a row in the tabl
 | Build a project folder, a file or a `pyproject.toml` in a test | [HELPERS.md](HELPERS.md) |
 | Change the argument parser, an exit code, or the report | [TEST_CLI.md](TEST_CLI.md) |
 | Change `[tool.blusher]` discovery or validation | [TEST_CONFIG.md](TEST_CONFIG.md) |
+| Change how an override glob matches a path or a rule | [TEST_OVERRIDES.md](TEST_OVERRIDES.md) |
 | Change a whitespace rule | [TEST_FORMAT.md](TEST_FORMAT.md) |
 | Change a style rule | [TEST_STYLE.md](TEST_STYLE.md) |
 | Change a naming rule | [TEST_NAMES.md](TEST_NAMES.md) |
