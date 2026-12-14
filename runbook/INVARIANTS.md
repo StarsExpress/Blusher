@@ -1,0 +1,55 @@
+# Invariants
+
+> **Load when:** you are starting a task (read "Working Rules"), or a change might touch a rule that
+> must never break (read the table).
+
+The rules below are acceptance checks, not background reading: if a change could affect one, verify it
+before reporting done. "Coverage" names what enforces it today; "none, by design" says why no test
+exists, so that row has to be checked by hand.
+
+## Working Rules
+
+Every task follows these, in this order.
+
+- **Order of work**: explore (read-only) → discuss in `runbook/discussions/` → the owner decides and
+  moves that file to `next_steps/` → implement → verify → report. A task whose premise contradicts the
+  code or this runbook stops and reports; it is never redesigned on the way.
+- **What to work on**: only the file in `next_steps/` that the owner names. Never act on anything in
+  `discussions/`; nothing there is decided.
+- **Done means the gate passes**, over the whole repository and never a single test file:
+  `python -m tools.check_code_style` and `python -m pytest -q`. CI runs them on every push and adds the
+  3.10–3.14 matrix plus the wheel build on a pull request.
+- **The product boundary is `src/blusher/`**. `tools/` never ships. The house style tool is a dev tool;
+  the product's `style` check carries its own copy of the rules.
+- **Tests**: add the test where `runbook/tests/INDEX.md` points. A new test script ships with its
+  `runbook/tests/<STEM>.md` and its row in that table, in the same change; CI fails otherwise
+  (`tests/test_runbook_docs.py`).
+- **Code style**: the rules are `python -m tools.check_code_style`. `tools/code_style_baseline.json`
+  stays `{}`: a violation is fixed in the code, never accepted into the baseline.
+- **Fail closed**: a check that could not run is reported as "did not run", never as clean; a config
+  problem stops the run instead of falling back to defaults.
+- **Say what you could not verify**: a real Claude Code session, a DSH session after a profile change,
+  a Windows path, a macOS-only detail.
+- **This machine's configuration is not code**: do not change `~/.claude/settings.json` or a DSH
+  profile unless the owner asks for that specific change.
+- **Record decisions** in `DECISIONS.md` with the reason; how the thing works goes to
+  `ARCHITECTURE.md`. Never record either in `CLAUDE.md`.
+- **Serve the next agent**: a behavior change updates `ARCHITECTURE.md` and the matching `TEST_*.md`
+  in the same change, and removes the `next_steps/` file once the owner confirms the work is done.
+
+## The Rules That Must Stay True
+
+| # | Invariant | Detail | Coverage |
+|---|---|---|---|
+| 1 | The exit codes are 0 clean, 1 findings, 2 did not run, and 2 never means clean. | `ARCHITECTURE.md`, "The Check Pipeline" | `tests/test_cli.py::test_a_clean_project_exits_zero`, `::test_a_finding_exits_one_and_names_the_file_and_check`, `::test_a_missing_path_exits_two` |
+| 2 | A `[tool.blusher]` problem is an error, never a silent default: an unknown key, an unknown check name, a wrong type and broken TOML all stop the run. | `ARCHITECTURE.md`, "Configuration" | `tests/test_config.py` (one test per case) |
+| 3 | The nearest `[tool.blusher]` table wins whole; no key is merged from a file farther up. | `ARCHITECTURE.md`, "Configuration" | `tests/test_config.py::test_the_nearest_pyproject_wins`, `::test_a_parent_table_supplies_the_defaults` |
+| 4 | The Stop hook blocks once per distinct set of findings, warns while the set is unchanged, and forgets the failure on a clean stop. | `ARCHITECTURE.md`, "The Stop Hook" | `tests/test_hook.py::test_a_finding_blocks_once`, `::test_the_same_finding_only_warns`, `::test_a_clean_stop_forgets_the_failure` |
+| 5 | The hook runs only where the project opted in with `[tool.blusher]`, and always exits 0. | `ARCHITECTURE.md`, "The Stop Hook" | `tests/test_hook.py::test_a_project_without_the_table_is_left_alone`, `::test_the_hook_exits_zero_either_way` |
+| 6 | The report is stable: findings are sorted by path, line, column, check and message, and paths are relative to the root. | `ARCHITECTURE.md`, "The Check Pipeline" | `tests/test_cli.py::test_a_finding_exits_one_and_names_the_file_and_check` |
+| 7 | The manifest, the marketplace entry, `blusher.__version__`, the README's version badge and the DSH bundle name the same version, and every hook points at a file that exists. | `ARCHITECTURE.md`, "Packaging" | `tests/test_plugin_packaging.py` |
+| 8 | The wheel ships `src/blusher/` and never `tools/`. | `.github/workflows/ci.yml`, the `package` job | CI `package` job |
+| 9 | New code adds no style violation, and the baseline never grows. | `tools/check_code_style.py`, `tools/code_style_baseline.json` | `tests/test_code_style.py::test_blusher_itself_passes_its_own_baseline` |
+| 10 | Every test script has a document in `runbook/tests/`, every document has a script, and both directions are linked from `INDEX.md`. | `runbook/tests/INDEX.md` | `tests/test_runbook_docs.py` |
+| 11 | The checks read Python files only. A file that is not `.py` is never reported, and no check reaches outside the target root. | `ARCHITECTURE.md`, "The Checks" | `tests/test_cli.py::test_an_excluded_file_is_not_read` |
+| 12 | A file that cannot be read or parsed is a finding of the check that needed it, never a silent skip. | `ARCHITECTURE.md`, "The Checks" | `tests/test_format.py::test_an_unreadable_file_is_a_finding`, `tests/test_style.py::test_an_unparsable_file_is_reported` |

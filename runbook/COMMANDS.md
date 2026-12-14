@@ -1,0 +1,78 @@
+# Commands
+
+> **Load when:** you are about to install, test, check style, run the checks or pack the hooks, and
+> want the command that is worth running rather than the first one that works.
+
+Run everything from the repository root unless a command says otherwise.
+
+## The Gate
+
+```bash
+python3 -m tools.check_code_style && python3 -m pytest -q
+```
+
+This is what "done" means and what the repository's own Stop hook runs. The style tool accepts
+`--update-baseline` for accepting a violation; do not use it, the baseline stays `{}`.
+
+## The Product, From The Source Tree
+
+```bash
+PYTHONPATH=src python3 -m blusher check .
+PYTHONPATH=src python3 -m blusher check src/blusher/cli.py --style
+```
+
+Blusher checks Blusher's own `[tool.blusher]` table this way; a finding is a bug in either the code or
+the rules, never a reason to exclude a folder.
+
+## Install For A Hook
+
+A user installs the plugin and the package as the README's "Dual Install" describes. This section is
+the development install, from the checkout:
+
+```bash
+python3 -m pip install -e ".[test]"
+blusher check .
+```
+
+The hook runs whatever `python3` its host starts, so install into that interpreter, or point
+`hooks/hooks.json` at a venv's Python.
+
+## The Claude Code Plugin
+
+```bash
+claude plugin marketplace add .
+claude plugin install blusher@blusher
+```
+
+The wiring is `hooks/hooks.json` (Stop → `scripts/check.py`) and `commands/check.md` (`/check`). A
+missing package is reported as a `systemMessage`, never as a block.
+
+## The DSH Bundle
+
+```bash
+cd dsh
+cp -n cordis.patch.example.yml cordis.patch.yml   # replace the two placeholders
+pnpm pack --pack-destination dist
+```
+
+Then `plugin_manager` `install_bundle` the tarball in `dsh/dist/`. The bridge reads its hook config
+once at load, so reinstall the bundle after editing `dsh/hooks.json`.
+
+## The Icon
+
+```bash
+python3 -m tools.make_plugin_icon            # .claude-plugin/icon.png at 1024 px
+python3 -m tools.make_plugin_icon --size 512
+```
+
+The plugin directory accepts a square PNG from 512 to 2048 pixels, under 2 MB.
+
+## The Wheel
+
+```bash
+python3 -m build
+python3 -m twine check dist/*
+python3 -m zipfile -l dist/*.whl | grep blusher/
+```
+
+The wheel carries `src/blusher/` and never `tools/`; CI checks both.

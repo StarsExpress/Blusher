@@ -1,0 +1,226 @@
+"""The `names` check: every name a file binds is spelled the way Python spells it.
+
+A function is `snake_case`, a class is `CapWords`, a bound name is not a known abbreviation, and no
+bound name hides a builtin one. A file that cannot be parsed is a finding, never a silent skip.
+"""
+
+from __future__ import annotations
+
+import ast
+import builtins
+import re
+from pathlib import Path
+
+from blusher.findings import Finding
+from blusher.sources import as_display_path, read_text
+
+SNAKE_CASE_PATTERN = re.compile(r"^_*[a-z][a-z0-9_]*_*$")
+CAP_WORDS_PATTERN = re.compile(r"^_*[A-Z][A-Za-z0-9]*$")
+UPPER_SNAKE_PATTERN = re.compile(r"^_*[A-Z][A-Z0-9_]*$")
+BUILTIN_NAMES = frozenset(dir(builtins))
+ABBREVIATIONS = {
+    "arr",
+    "btn",
+    "cb",
+    "cfg",
+    "cnt",
+    "conf",
+    "ctx",
+    "elem",
+    "err",
+    "fn",
+    "idx",
+    "msg",
+    "num",
+    "obj",
+    "param",
+    "params",
+    "req",
+    "res",
+    "resp",
+    "ret",
+    "tmp",
+    "val",
+    "vals",
+}
+FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def run(
+    root: Path, files: list[Path], config: object | None = None
+) -> list[Finding]:
+    """Every naming finding in the given files."""
+    findings: list[Finding] = []
+
+    for path in files:
+        display_path = as_display_path(root, path)
+
+        try:
+            tree = ast.parse(read_text(path))
+
+        except (OSError, SyntaxError) as error:
+            line = getattr(error, "lineno", 1) or 1
+            findings.append(
+                Finding("names", display_path, line, 1, f"cannot parse the file: {error}")
+            )
+            continue
+
+        findings.extend(tree_findings(display_path, tree))
+
+    return findings
+
+
+def tree_findings(display_path: str, tree: ast.Module) -> list[Finding]:
+    """Every finding in one parsed file, in line order."""
+    findings: list[Finding] = []
+    findings.extend(definition_findings(display_path, tree))
+    findings.extend(binding_findings(display_path, tree))
+
+    return sorted(findings, key=lambda finding: (finding.line, finding.column, finding.message))
+
+
+def definition_findings(display_path: str, tree: ast.Module) -> list[Finding]:
+    """Function names are snake_case and class names are CapWords."""
+    findings: list[Finding] = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, FUNCTION_DEFINITIONS):
+            if not SNAKE_CASE_PATTERN.match(node.name):
+                findings.append(
+                    Finding(
+                        "names",
+                        display_path,
+                        node.lineno,
+                        node.col_offset + 1,
+                        f"`{node.name}` is not snake_case",
+                    )
+                )
+
+        elif isinstance(node, ast.ClassDef):
+            if not CAP_WORDS_PATTERN.match(node.name):
+                findings.append(
+                    Finding(
+                        "names",
+                        display_path,
+                        node.lineno,
+                        node.col_offset + 1,
+                        f"`{node.name}` is not CapWords",
+                    )
+                )
+
+    return findings
+
+
+def binding_findings(display_path: str, tree: ast.Module) -> list[Finding]:
+    """Bound names spell out their words, and none of them hides a builtin."""
+    findings: list[Finding] = []
+    constant_ids = constant_target_ids(tree)
+
+    for line, name, column, may_be_constant in bound_names(tree):
+        if name == "_":
+            continue
+
+        if is_constant(name, may_be_constant):
+            continue
+
+        if is_abbreviation(name):
+            findings.append(
+                Finding(
+                    "names",
+                    display_path,
+                    line,
+                    column,
+                    f"spell `{name}` out in full",
+                )
+            )
+
+        if name in BUILTIN_NAMES:
+            findings.append(
+                Finding(
+                    "names",
+                    display_path,
+                    line,
+                    column,
+                    f"`{name}` shadows a Python builtin",
+                )
+            )
+
+    return findings
+
+
+def constant_target_ids(tree: ast.Module) -> set[int]:
+    """The identity of every name a module-level or class-level assignment binds."""
+    scopes = [tree.body]
+    scopes.extend(
+        node.body for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
+    )
+    target_ids: set[int] = set()
+
+    for scope in scopes:
+        for statement in scope:
+            if isinstance(statement, ast.Assign):
+                targets = statement.targets
+
+            elif isinstance(statement, ast.AnnAssign):
+                targets = [statement.target]
+
+            else:
+                continue
+
+            for target in targets:
+                target_ids.update(id(node) for node in ast.walk(target))
+
+    return target_ids
+
+
+def bound_names(tree: ast.Module) -> list[tuple[int, str, int, bool]]:
+    """Every name the file binds as (line, name, column, may_be_constant)."""
+    constant_ids = constant_target_ids(tree)
+    names: list[tuple[int, str, int, bool]] = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, FUNCTION_DEFINITIONS):
+            names.append((node.lineno, node.name, node.col_offset + 1, False))
+
+        elif isinstance(node, ast.ClassDef):
+            names.append((node.lineno, node.name, node.col_offset + 1, False))
+
+        elif isinstance(node, ast.arg):
+            names.append((node.lineno, node.arg, node.col_offset + 1, False))
+
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            names.append(
+                (
+                    node.lineno,
+                    node.id,
+                    node.col_offset + 1,
+                    id(node) in constant_ids,
+                )
+            )
+
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            names.append((node.lineno, node.name, node.col_offset + 1, False))
+
+    return names
+
+
+def is_constant(name: str, may_be_constant: bool) -> bool:
+    """A name that is written as a constant and was bound where a constant belongs."""
+    if not may_be_constant:
+        return False
+
+    return bool(
+        UPPER_SNAKE_PATTERN.match(name) or CAP_WORDS_PATTERN.match(name)
+    )
+
+
+def is_abbreviation(name: str) -> bool:
+    """A one-letter name, or a name with a known abbreviation as one of its words."""
+    stripped = name.strip("_")
+
+    if len(stripped) == 1:
+        return True
+
+    return any(
+        word in ABBREVIATIONS for word in stripped.lower().split("_")
+    )
