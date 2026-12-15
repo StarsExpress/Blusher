@@ -29,12 +29,18 @@ from typing import Any
 from blusher.checks import CHECKS
 from blusher.config import ConfigError, config_file, load_config
 from blusher.findings import Finding, sorted_findings
-from blusher.sources import Source, load_sources, python_files
+from blusher.sources import (
+    Source,
+    as_display_path,
+    is_excluded,
+    load_sources,
+    python_files,
+)
 
 STATE_DIRECTORY_VARIABLE = "BLUSHER_HOOK_STATE_DIR"
 DEFAULT_STATE_DIRECTORY = Path(tempfile.gettempdir()) / "blusher_hook"
 MAXIMUM_FINDINGS_SHOWN = 10
-MAXIMUM_BLOCKS_PER_SESSION = 5
+MAXIMUM_BLOCKS_WITHOUT_PASS = 5
 WRITE_TOOL_NAMES = {"write", "edit", "multiedit"}
 
 
@@ -165,8 +171,8 @@ def report(root: Path, findings: list[Finding], mode: str) -> str:
 
     elif mode == "cap":
         header = (
-            f"Blusher has blocked {MAXIMUM_BLOCKS_PER_SESSION} times in this session and still "
-            f"finds {len(findings)} issue(s) under {root}; not blocking again."
+            f"Blusher has blocked {MAXIMUM_BLOCKS_WITHOUT_PASS} times since the last clean stop "
+            f"and still finds {len(findings)} issue(s) under {root}; not blocking again."
         )
 
     else:
@@ -181,7 +187,7 @@ def report(root: Path, findings: list[Finding], mode: str) -> str:
     lines += [
         "",
         "Fix these, then stop again. Blusher blocks once per distinct set of findings, at most "
-        f"{MAXIMUM_BLOCKS_PER_SESSION} times in a session.",
+        f"{MAXIMUM_BLOCKS_WITHOUT_PASS} times before a clean stop resets the count.",
     ]
 
     return "\n".join(lines)
@@ -201,7 +207,7 @@ def decide(root: Path, session_id: str, findings: list[Finding]) -> dict[str, An
     if state.get("signature") == signature:
         return {"systemMessage": report(root, findings, "same")}
 
-    if blocks >= MAXIMUM_BLOCKS_PER_SESSION:
+    if blocks >= MAXIMUM_BLOCKS_WITHOUT_PASS:
         return {"systemMessage": report(root, findings, "cap")}
 
     state.update({"signature": signature, "blocks": blocks + 1, "root": str(root)})
@@ -211,27 +217,46 @@ def decide(root: Path, session_id: str, findings: list[Finding]) -> dict[str, An
 
 
 def checked_sources(root: Path, config: object, session_id: str) -> list[Source]:
-    """The sources this stop checks: the marked files, or the whole repository when asked."""
+    """The sources this stop checks: the marked files, or the whole repository when asked.
+
+    A marked file is a consequence of a write, not a path the caller named, so `exclude` applies to it
+    exactly as it does to a folder walk.
+    """
     if getattr(config, "hook_scope", "changed") == "repository":
         return load_sources(root, python_files(root, config.exclude), config)
 
-    return load_sources(root, marked_files(root, session_id), config)
+    excluded = tuple(getattr(config, "exclude", ()))
+    files = [
+        path
+        for path in marked_files(root, session_id)
+        if not is_excluded(as_display_path(root, path), excluded)
+    ]
+
+    return load_sources(root, files, config)
 
 
 def run_hook(mark: bool = False) -> dict[str, Any] | None:
-    """Read the event, run the checks where the project opted in, and return the decision."""
+    """Read the event, run the checks where the project opted in, and return the decision.
+
+    The event's `cwd` is only where discovery starts. The project is the folder whose
+    `pyproject.toml` carries the table, and that folder is the root everything else uses: the state
+    key, the display paths and the marked files. A stop from a subdirectory is then the same session
+    as a stop from the repository root.
+    """
     event = read_event()
-    root = Path(str(event.get("cwd") or Path.cwd())).expanduser().resolve()
+    start = Path(str(event.get("cwd") or Path.cwd())).expanduser().resolve()
     session_id = str(event.get("session_id") or "")
 
-    if not root.is_dir() or config_file(root) is None:
+    if not start.is_dir() or config_file(start) is None:
         return None
 
     try:
-        config = load_config(root)
+        config = load_config(start)
 
     except ConfigError as error:
         return {"systemMessage": f"Blusher could not run: {error}"}
+
+    root = (config.directory or start).resolve()
 
     if mark:
         mark_event(root, event, session_id)

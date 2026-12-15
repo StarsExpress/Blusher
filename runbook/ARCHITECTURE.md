@@ -83,9 +83,14 @@ touched in the session's state file. `Stop` reads that list and checks those fil
 repository when the project sets `hook-scope = "repository"`. A session that wrote nothing checks
 nothing, so a legacy repository is not blocked on findings that predate the session.
 
+The root is the folder whose `pyproject.toml` carries the table; the event's `cwd` only starts the
+search, so a stop from a subdirectory is the same session as one from the repository root. `exclude`
+applies to the marked files as well, because a marked path is a consequence of a write, not a path the
+caller named.
+
 The state file lives under the system temp folder, named by the repository and the session, and holds
 three things: the marked paths, the signature of the findings the hook last blocked on, and how many
-times it has blocked in this session.
+times it has blocked without a clean stop.
 
 ```mermaid
 stateDiagram-v2
@@ -96,7 +101,7 @@ stateDiagram-v2
     Warned --> Warned: same signature
     Blocked --> Blocked: different signature, blocks < 5
     Warned --> Blocked: different signature, blocks < 5
-    Blocked --> Warned: sixth block
+    Blocked --> Warned: sixth block without a pass
     Warned --> Clean: findings fixed
 ```
 
@@ -106,7 +111,7 @@ Either way the process exits 0: a hook with a non-zero exit reports itself as br
 The host's `stop_hook_active` is ignored on purpose. In a session with more than one Stop gate it says
 that some gate blocked the turn, not that this set of findings was ever seen; trusting it would let a
 new finding through exactly when another gate fired first. The session's own block count is the cap
-instead: five blocks, then warnings until a clean stop resets it.
+instead: five blocks since the last clean stop, then warnings until a clean stop resets the count.
 
 ## The Checks
 

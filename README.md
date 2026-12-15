@@ -2,15 +2,66 @@
 
 [![CI](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-0.3.1-blue)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
-Appearance checks for a repository — formatting, style and naming — as a CLI and a Stop hook.
-
 Blusher is a standalone product: it imports no other checker, shares no engine with one, and reads no
-other tool's policy file. A project's appearance is its whole concern, and it runs beside whatever else
-that project uses without knowing about it.
+other tool's policy file. A project's appearance — formatting, style and naming — is its whole concern,
+and it runs beside whatever else that project uses without knowing about it.
+
+> [!NOTE]
+> **Blusher VS. Ruff & Black**
+>
+> These five rules have no equivalent in either Ruff or Black — a formatter can't express them, and no
+> Ruff rule states them:
+>
+> | Rule | What it asks |
+> |---|---|
+> | `blank-before-branch` | A blank line before `elif`, `else`, `except`, `finally` |
+> | `statement-wall` | No more than six statements in a row without a blank line |
+> | `constants-above-functions` | A module constant above the functions that use it |
+> | `abbreviation` | `cfg`, `tmp`, `msg` … spelled out, and one-letter names outside `i j k x y z` |
+> | `comment-period` | A comment block ends in `.`, `?` or `!` |
+>
+> On the example below, `ruff format` and Black change nothing, and `ruff check --select ALL
+> --preview` reports only its own copyright-header demand; Blusher reports five findings.
+>
+> So the answer to "why not just Ruff?" is *both*:
+> - Ruff — formatting and rules it already states well.
+> - Blusher — whether code reads the way it should.
+
+```python
+"""Show the shape rules a formatter cannot see."""
+
+
+def report(cfg: dict[str, int]) -> None:
+    """Sum one entry per key."""
+    # read it
+    total = 0
+    total += cfg["a"]
+    total += cfg["b"]
+    total += cfg["c"]
+    total += cfg["d"]
+    total += cfg["e"]
+    total += cfg["f"]
+    total += cfg["g"]
+    if total:
+        total -= 1
+    else:
+        total += 1
+
+
+TIMEOUT = 30
+```
+
+```text
+load.py:4:12: [names:abbreviation] spell `cfg` out in full
+load.py:6:1: [style:comment-period] end the comment with a period
+load.py:7:1: [style:statement-wall] more than 6 statements in a row; put a blank line between steps
+load.py:17:1: [style:blank-before-branch] put a blank line before `else`
+load.py:21:1: [style:constants-above-functions] move the constant above the functions
+```
 
 ## Dual Install
 
@@ -23,7 +74,7 @@ that project uses without knowing about it.
 **As Python package** — this carries the checks the plugin calls, pinned to a tag:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.3.0"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.3.1"
 ```
 
 > [!IMPORTANT]
@@ -31,7 +82,7 @@ pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.3.0"
 > so in a `systemMessage` and exits 0 instead of blocking, because a missing installation is not a
 > finding.
 
-To try the package without choosing a version, leave the `@v0.3.0` off; pip then installs the tip of
+To try the package without choosing a version, leave the `@v0.3.1` off; pip then installs the tip of
 the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
 installed direct reference as satisfied:
 
@@ -138,7 +189,9 @@ A finding names its check and its rule, `[style:type-hints]`, and an override na
 
 A file that cannot be read or parsed reports `unreadable` or `syntax`; an override may ignore those too.
 
-## The Checks
+## Checks
+
+The box at the top says which of these Ruff and Black already do; the rest are Blusher's own.
 
 `format` — what a formatter would have removed:
 
@@ -177,9 +230,13 @@ files the session wrote. A legacy repository is therefore not blocked on finding
 before anyone touched it.
 
 The Stop hook blocks **once per distinct set of findings**, then only warns while the same set is still
-there, and stops blocking after five blocks in a session. The cap is the backstop for an agent that
-keeps editing without fixing, which would change the signature with every line shift. A clean stop
-forgets the failure, so the next one blocks again.
+there, and stops blocking after five blocks without a clean stop. The cap is the backstop for an agent
+that keeps editing without fixing, which would change the signature with every line shift; a clean stop
+resets it, because a failure that was fixed and a failure that appears later are not the same run.
+
+The root is the folder whose `pyproject.toml` carries the table, not the event's `cwd`: a stop from a
+subdirectory is the same session as a stop from the repository root. `exclude` applies to the marked
+files too, so a write under an excluded folder is not reported by the hook either.
 
 The hook ignores the host's `stop_hook_active`: another hook blocking a turn says nothing about whether
 this set was ever seen, and trusting it would let a new finding through whenever some other gate
@@ -212,23 +269,6 @@ when the package is missing, so a plugin without its package never blocks a sess
 always reports `stop_hook_active: false`, which the hook ignores anyway, because the signature file and
 the session cap are its own.
 
-## Upgrading From 0.2.0
-
-- The hook now checks the files the session wrote, not the whole repository. Set
-  `hook-scope = "repository"` to keep the old behavior.
-- The plugin and the DSH bundle register a `PostToolUse` marker: update the install, or the Stop hook
-  has nothing to check.
-- A new finding blocks even when another hook already blocked the turn; a session stops blocking after
-  five blocks.
-- `setUp`, `tearDown`, `visit_FunctionDef`-style names and `i`, `j`, `k`, `x`, `y`, `z` are no longer
-  reported.
-
-## Upgrading From 0.1.0
-
-- A file target now checks exactly that file. Before, it checked every Python file in the file's folder.
-- Findings name their rule (`[check:rule]`), and an `overrides` array can switch one off for a path.
-- A 0.1.0 `[tool.blusher]` table keeps working; `overrides` is optional.
-
 ## Development
 
 ```bash
@@ -247,3 +287,7 @@ Both run in CI, suite also on Python 3.10–3.14, and wheel is built on every pu
 | `dsh/` | DeepSeek Harness bundle |
 | `tools/` | Development tooling; never ships |
 | `tests/`, `runbook/` | Suite, and how this repository works |
+
+## License
+
+[MIT.](LICENSE)
