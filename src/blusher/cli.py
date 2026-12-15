@@ -77,7 +77,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="the path --content is checked as",
     )
 
-    commands.add_parser("hook", help="the Stop hook: print a decision as JSON")
+    hook = commands.add_parser("hook", help="the Stop hook: print a decision as JSON")
+    hook.add_argument(
+        "--mark",
+        action="store_true",
+        help="record the file this write event touched, then exit",
+    )
 
     return parser
 
@@ -230,9 +235,9 @@ def command_content(options: argparse.Namespace, selected: tuple[str, ...]) -> i
     return report([source], config, selected)
 
 
-def command_hook() -> int:
-    """Run the Stop hook and print its decision, if it has one; always returns 0."""
-    payload = run_hook()
+def command_hook(mark: bool) -> int:
+    """Run the hook and print its decision, if it has one; always returns 0."""
+    payload = run_hook(mark=mark)
 
     if payload is not None:
         print(json.dumps(payload))
@@ -247,4 +252,4 @@ def main(arguments: list[str] | None = None) -> int:
     if options.command == "check":
         return command_check(options)
 
-    return command_hook()
+    return command_hook(options.mark)

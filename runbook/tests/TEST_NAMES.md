@@ -4,3 +4,5 @@ Add tests here when: you add or change a naming rule.
 
 The rules are about the shape of a name, not the meaning of the code: snake_case functions, CapWords
 classes, no abbreviation, no builtin shadowing, and `UPPER_SNAKE_CASE` allowed for module constants.
+Framework names (unittest's lifecycle, `visit_` + CapWords) and the conventional single letters have
+their own tests, because a rule that fires on them is a rule a project turns off.

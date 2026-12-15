@@ -32,8 +32,9 @@ from blusher.settings import (
 CONFIG_FILE_NAME = "pyproject.toml"
 TOOL_KEY = "tool"
 TABLE_KEY = "blusher"
-KNOWN_KEYS = {"line-length", "exclude", "checks", "overrides"}
+KNOWN_KEYS = {"line-length", "exclude", "checks", "overrides", "hook-scope"}
 OVERRIDE_KEYS = {"path", "ignore"}
+HOOK_SCOPES = ("changed", "repository")
 
 
 class ConfigError(Exception):
@@ -56,6 +57,7 @@ class Config:
     exclude: tuple[str, ...] = ()
     checks: tuple[str, ...] = tuple(CHECKS)
     overrides: tuple[Override, ...] = ()
+    hook_scope: str = "changed"
     directory: Path | None = field(default=None, compare=False)
 
 
@@ -160,8 +162,20 @@ def parse_table(table: dict[str, Any], path: Path) -> Config:
         exclude=tuple(exclude),
         checks=tuple(checks),
         overrides=parse_overrides(table.get("overrides", []), path),
+        hook_scope=parse_hook_scope(table.get("hook-scope", "changed"), path),
         directory=path.parent,
     )
+
+
+def parse_hook_scope(value: Any, path: Path) -> str:
+    """Validate what the Stop hook checks: the files the session wrote, or the repository."""
+    if not isinstance(value, str) or value not in HOOK_SCOPES:
+        raise ConfigError(
+            f"hook-scope in [tool.blusher] of {path} must be one of "
+            f"{', '.join(HOOK_SCOPES)}"
+        )
+
+    return value
 
 
 def parse_overrides(value: Any, path: Path) -> tuple[Override, ...]:

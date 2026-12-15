@@ -1,4 +1,4 @@
-"""The Stop hook: blocks a new failure once, warns while it is the same, forgets a clean stop."""
+"""The Stop hook: marks, scope, the block-once rule, the session cap and the clean stop."""
 
 from __future__ import annotations
 
@@ -24,38 +24,68 @@ def state_folder(tmp_path: Path, monkeypatch) -> Path:
     return folder
 
 
-def call_hook(monkeypatch, event: dict) -> dict | None:
-    """Run the hook with this event on stdin and return its decision."""
+def feed(monkeypatch, event: dict) -> None:
+    """Put this event on stdin."""
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(event)))
 
+
+def mark(monkeypatch, folder: Path, *names: str) -> None:
+    """Record these files the way a write tool event would."""
+    for name in names:
+        feed(
+            monkeypatch,
+            {
+                "hook_event_name": "PostToolUse",
+                "cwd": str(folder),
+                "session_id": "s1",
+                "tool_name": "Write",
+                "tool_input": {"file_path": str(folder / name)},
+            },
+        )
+
+        assert hook.run_hook(mark=True) is None
+
+
+def call_hook(
+    monkeypatch, folder: Path, stop_hook_active: bool = False
+) -> dict | None:
+    """Run the Stop hook for a session in this folder."""
+    feed(
+        monkeypatch,
+        {
+            "hook_event_name": "Stop",
+            "cwd": str(folder),
+            "session_id": "s1",
+            "stop_hook_active": stop_hook_active,
+        },
+    )
+
     return hook.run_hook()
-
-
-def event_for(folder: Path, stop_hook_active: bool = False) -> dict:
-    """The payload a Stop hook receives for a session in this folder."""
-    return {
-        "hook_event_name": "Stop",
-        "cwd": str(folder),
-        "session_id": "s1",
-        "stop_hook_active": stop_hook_active,
-    }
 
 
 def test_a_project_without_the_table_is_left_alone(tmp_path: Path, monkeypatch) -> None:
     write_project(tmp_path, {"module.py": BAD_MODULE}, config="[project]\nname = 'x'\n")
 
-    assert call_hook(monkeypatch, event_for(tmp_path)) is None
+    assert call_hook(monkeypatch, tmp_path) is None
 
 
-def test_a_clean_project_says_nothing(tmp_path: Path, monkeypatch) -> None:
-    write_project(tmp_path, {"module.py": CLEAN_MODULE})
-
-    assert call_hook(monkeypatch, event_for(tmp_path)) is None
-
-
-def test_a_finding_blocks_once(tmp_path: Path, monkeypatch) -> None:
+def test_without_a_mark_nothing_is_checked(tmp_path: Path, monkeypatch) -> None:
     write_project(tmp_path, {"module.py": BAD_MODULE})
-    decision = call_hook(monkeypatch, event_for(tmp_path))
+
+    assert call_hook(monkeypatch, tmp_path) is None
+
+
+def test_only_marked_files_are_checked(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path, {"clean.py": CLEAN_MODULE, "old.py": BAD_MODULE})
+    mark(monkeypatch, tmp_path, "clean.py")
+
+    assert call_hook(monkeypatch, tmp_path) is None
+
+
+def test_a_marked_finding_blocks_once(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path, {"module.py": BAD_MODULE})
+    mark(monkeypatch, tmp_path, "module.py")
+    decision = call_hook(monkeypatch, tmp_path)
 
     assert decision is not None
     assert decision["decision"] == "block"
@@ -64,8 +94,9 @@ def test_a_finding_blocks_once(tmp_path: Path, monkeypatch) -> None:
 
 def test_the_same_finding_only_warns(tmp_path: Path, monkeypatch) -> None:
     write_project(tmp_path, {"module.py": BAD_MODULE})
-    call_hook(monkeypatch, event_for(tmp_path))
-    second = call_hook(monkeypatch, event_for(tmp_path))
+    mark(monkeypatch, tmp_path, "module.py")
+    call_hook(monkeypatch, tmp_path)
+    second = call_hook(monkeypatch, tmp_path)
 
     assert second is not None
     assert "decision" not in second
@@ -74,39 +105,96 @@ def test_the_same_finding_only_warns(tmp_path: Path, monkeypatch) -> None:
 
 def test_a_changed_finding_blocks_again(tmp_path: Path, monkeypatch) -> None:
     write_project(tmp_path, {"module.py": BAD_MODULE})
-    call_hook(monkeypatch, event_for(tmp_path))
-    write_project(tmp_path, {"other.py": "print(2)\n"})
-    second = call_hook(monkeypatch, event_for(tmp_path))
+    mark(monkeypatch, tmp_path, "module.py")
+    call_hook(monkeypatch, tmp_path)
+    write_project(tmp_path, {"other.py": BAD_MODULE})
+    mark(monkeypatch, tmp_path, "other.py")
+    second = call_hook(monkeypatch, tmp_path)
 
     assert second is not None
     assert second["decision"] == "block"
 
 
-def test_a_clean_stop_forgets_the_failure(tmp_path: Path, monkeypatch) -> None:
+def test_a_new_finding_blocks_even_when_another_hook_blocked(
+    tmp_path: Path, monkeypatch
+) -> None:
     write_project(tmp_path, {"module.py": BAD_MODULE})
-    call_hook(monkeypatch, event_for(tmp_path))
-    write_project(tmp_path, {"module.py": CLEAN_MODULE})
-
-    assert call_hook(monkeypatch, event_for(tmp_path)) is None
-
-    write_project(tmp_path, {"module.py": BAD_MODULE})
-
-    assert call_hook(monkeypatch, event_for(tmp_path))["decision"] == "block"
-
-
-def test_a_second_stop_in_the_same_turn_only_warns(tmp_path: Path, monkeypatch) -> None:
-    write_project(tmp_path, {"module.py": BAD_MODULE})
-    decision = call_hook(monkeypatch, event_for(tmp_path, stop_hook_active=True))
+    mark(monkeypatch, tmp_path, "module.py")
+    decision = call_hook(monkeypatch, tmp_path, stop_hook_active=True)
 
     assert decision is not None
-    assert "decision" not in decision
+    assert decision["decision"] == "block"
+
+
+def test_a_clean_stop_forgets_the_failure(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path, {"module.py": BAD_MODULE})
+    mark(monkeypatch, tmp_path, "module.py")
+    call_hook(monkeypatch, tmp_path)
+    write_project(tmp_path, {"module.py": CLEAN_MODULE})
+    mark(monkeypatch, tmp_path, "module.py")
+
+    assert call_hook(monkeypatch, tmp_path) is None
+
+    write_project(tmp_path, {"module.py": BAD_MODULE})
+    mark(monkeypatch, tmp_path, "module.py")
+
+    assert call_hook(monkeypatch, tmp_path)["decision"] == "block"
+
+
+def test_the_session_cap_stops_the_sixth_block(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path, {f"bad{index}.py": BAD_MODULE for index in range(1, 7)})
+
+    for index in range(1, 6):
+        mark(monkeypatch, tmp_path, f"bad{index}.py")
+        assert call_hook(monkeypatch, tmp_path)["decision"] == "block"
+
+    mark(monkeypatch, tmp_path, "bad6.py")
+    sixth = call_hook(monkeypatch, tmp_path)
+
+    assert sixth is not None
+    assert "decision" not in sixth
+    assert "blocked 5 times" in sixth["systemMessage"]
+
+
+def test_repository_scope_checks_the_whole_tree(tmp_path: Path, monkeypatch) -> None:
+    config = '[tool.blusher]\nhook-scope = "repository"\n'
+    write_project(tmp_path, {"old.py": BAD_MODULE}, config=config)
+    decision = call_hook(monkeypatch, tmp_path)
+
+    assert decision is not None
+    assert decision["decision"] == "block"
+
+
+def test_a_mark_for_a_non_python_file_is_ignored(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path, {"notes.txt": "hello\n"})
+    mark(monkeypatch, tmp_path, "notes.txt")
+
+    assert call_hook(monkeypatch, tmp_path) is None
+
+
+def test_a_mark_outside_the_repository_is_ignored(tmp_path: Path, monkeypatch) -> None:
+    project = write_project(tmp_path / "project", {"module.py": CLEAN_MODULE})
+    outside = tmp_path / "outside.py"
+    outside.write_text(BAD_MODULE, encoding="utf-8")
+    feed(
+        monkeypatch,
+        {
+            "hook_event_name": "PostToolUse",
+            "cwd": str(project),
+            "session_id": "s1",
+            "tool_name": "Write",
+            "tool_input": {"file_path": str(outside)},
+        },
+    )
+    assert hook.run_hook(mark=True) is None
+    assert call_hook(monkeypatch, project) is None
 
 
 def test_a_broken_table_warns_instead_of_blocking(tmp_path: Path, monkeypatch) -> None:
     write_project(
         tmp_path, {"module.py": CLEAN_MODULE}, config="[tool.blusher]\nnope = 1\n"
     )
-    decision = call_hook(monkeypatch, event_for(tmp_path))
+    decision = call_hook(monkeypatch, tmp_path)
 
     assert decision is not None
     assert "could not run" in decision["systemMessage"]
@@ -114,8 +202,14 @@ def test_a_broken_table_warns_instead_of_blocking(tmp_path: Path, monkeypatch) -
 
 def test_the_hook_exits_zero_either_way(tmp_path: Path, monkeypatch) -> None:
     write_project(tmp_path, {"module.py": BAD_MODULE})
-    monkeypatch.setattr(
-        "sys.stdin", io.StringIO(json.dumps(event_for(tmp_path)))
+    mark(monkeypatch, tmp_path, "module.py")
+    feed(
+        monkeypatch,
+        {
+            "hook_event_name": "Stop",
+            "cwd": str(tmp_path),
+            "session_id": "s1",
+        },
     )
 
     assert main(["hook"]) == 0
