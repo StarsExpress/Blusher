@@ -47,14 +47,17 @@ def mark(monkeypatch, folder: Path, *names: str) -> None:
 
 
 def call_hook(
-    monkeypatch, folder: Path, stop_hook_active: bool = False
+    monkeypatch,
+    folder: Path,
+    stop_hook_active: bool = False,
+    cwd: Path | None = None,
 ) -> dict | None:
-    """Run the Stop hook for a session in this folder."""
+    """Run the Stop hook for a session whose event says it stopped in `cwd`."""
     feed(
         monkeypatch,
         {
             "hook_event_name": "Stop",
-            "cwd": str(folder),
+            "cwd": str(cwd or folder),
             "session_id": "s1",
             "stop_hook_active": stop_hook_active,
         },
@@ -153,7 +156,7 @@ def test_the_session_cap_stops_the_sixth_block(tmp_path: Path, monkeypatch) -> N
 
     assert sixth is not None
     assert "decision" not in sixth
-    assert "blocked 5 times" in sixth["systemMessage"]
+    assert "blocked 5 times since the last clean stop" in sixth["systemMessage"]
 
 
 def test_repository_scope_checks_the_whole_tree(tmp_path: Path, monkeypatch) -> None:
@@ -213,3 +216,40 @@ def test_the_hook_exits_zero_either_way(tmp_path: Path, monkeypatch) -> None:
     )
 
     assert main(["hook"]) == 0
+
+
+def test_an_excluded_marked_file_is_not_checked(tmp_path: Path, monkeypatch) -> None:
+    config = '[tool.blusher]\nexclude = ["migrations"]\n'
+    project = write_project(
+        tmp_path, {"migrations/m.py": BAD_MODULE}, config=config
+    )
+    mark(monkeypatch, project, "migrations/m.py")
+
+    assert call_hook(monkeypatch, project) is None
+
+
+def test_a_stop_from_a_subdirectory_uses_the_project_root(
+    tmp_path: Path, monkeypatch
+) -> None:
+    write_project(tmp_path, {"app.py": BAD_MODULE})
+    (tmp_path / "src").mkdir()
+    mark(monkeypatch, tmp_path, "app.py")
+    decision = call_hook(monkeypatch, tmp_path, cwd=tmp_path / "src")
+
+    assert decision is not None
+    assert decision["decision"] == "block"
+    assert "app.py:1:1:" in decision["reason"]
+
+
+def test_the_cap_resets_after_a_clean_stop(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path, {"module.py": BAD_MODULE})
+    mark(monkeypatch, tmp_path, "module.py")
+    assert call_hook(monkeypatch, tmp_path)["decision"] == "block"
+
+    write_project(tmp_path, {"module.py": CLEAN_MODULE})
+    mark(monkeypatch, tmp_path, "module.py")
+    assert call_hook(monkeypatch, tmp_path) is None
+
+    write_project(tmp_path, {"module.py": BAD_MODULE})
+    mark(monkeypatch, tmp_path, "module.py")
+    assert call_hook(monkeypatch, tmp_path)["decision"] == "block"
