@@ -1,12 +1,18 @@
-"""The Stop hook: block once per distinct failure, warn while it is unchanged, and stay quiet when clean.
+"""The Stop hook: what the session changed, blocked once, warned while unchanged, capped per session.
 
-The state is one file per repository under the system temp folder, holding the signature of the last
-findings the hook blocked on. A stop with a different signature blocks again; the same signature only
-warns, so a check a session cannot satisfy cannot force a turn forever. A clean stop removes the file,
-so the next failure is new.
+The state is one file per (repository, session) under the system temp folder. It holds three things:
+the paths the session wrote, the signature of the findings the hook last blocked on, and how many times
+it has blocked in this session.
 
-The hook runs only where the project opted in with a `[tool.blusher]` table: a plugin installed for
-every project must not lint a repository that never asked for it.
+The Stop decision is the signature: a different set of findings blocks, the same set warns. The host's
+`stop_hook_active` is deliberately ignored, because another hook blocking a turn says nothing about
+whether this set was ever seen; relying on it would let a new finding through whenever some other gate
+blocked first. A session cap (five blocks) is the backstop for an agent that keeps editing without
+fixing, which would otherwise change the signature with every line shift.
+
+The hook checks the files the session wrote, not the whole repository, unless the project asks for the
+repository with `hook-scope = "repository"`. A legacy repository is then not blocked on findings that
+were there before anyone touched it.
 """
 
 from __future__ import annotations
@@ -14,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -22,11 +29,13 @@ from typing import Any
 from blusher.checks import CHECKS
 from blusher.config import ConfigError, config_file, load_config
 from blusher.findings import Finding, sorted_findings
-from blusher.sources import load_sources, python_files
+from blusher.sources import Source, load_sources, python_files
 
 STATE_DIRECTORY_VARIABLE = "BLUSHER_HOOK_STATE_DIR"
 DEFAULT_STATE_DIRECTORY = Path(tempfile.gettempdir()) / "blusher_hook"
 MAXIMUM_FINDINGS_SHOWN = 10
+MAXIMUM_BLOCKS_PER_SESSION = 5
+WRITE_TOOL_NAMES = {"write", "edit", "multiedit"}
 
 
 def read_event() -> dict[str, Any]:
@@ -41,7 +50,7 @@ def read_event() -> dict[str, Any]:
 
 
 def state_directory() -> Path:
-    """Where the per-repository signatures live, never inside the repository."""
+    """Where the per-session files live, never inside the repository."""
     override = os.environ.get(STATE_DIRECTORY_VARIABLE, "").strip()
 
     return (
@@ -49,48 +58,94 @@ def state_directory() -> Path:
     )
 
 
-def state_path(root: Path) -> Path:
-    """The signature file of one repository, named by the hash of its absolute path."""
-    key = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:16]
+def safe_key(text: str) -> str:
+    """A string safe to put in a file name."""
+    cleaned = re.sub(r"[^A-Za-z0-9_-]", "_", text or "unknown")
 
-    return state_directory() / f"{key}.json"
+    return cleaned[:64] or "unknown"
 
 
-def read_signature(root: Path) -> str | None:
-    """The signature the last blocking stop stored, or None when there is none or it is unreadable."""
+def state_path(root: Path, session_id: str) -> Path:
+    """The state file of one repository and one session."""
+    repo_key = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:16]
+
+    return state_directory() / f"{repo_key}-{safe_key(session_id)}.json"
+
+
+def read_state(root: Path, session_id: str) -> dict[str, Any]:
+    """The stored state, or an empty one when there is none or it cannot be read."""
     try:
-        payload = json.loads(state_path(root).read_text(encoding="utf-8"))
+        payload = json.loads(state_path(root, session_id).read_text(encoding="utf-8"))
 
     except (OSError, json.JSONDecodeError):
-        return None
+        return {}
 
-    signature = payload.get("signature") if isinstance(payload, dict) else None
-
-    return signature if isinstance(signature, str) else None
+    return payload if isinstance(payload, dict) else {}
 
 
-def write_signature(root: Path, signature: str) -> None:
-    """Store the signature of the findings a stop blocked on; a failed write is not fatal."""
-    path = state_path(root)
+def write_state(root: Path, session_id: str, state: dict[str, Any]) -> None:
+    """Store the state; a failed write is not fatal."""
+    path = state_path(root, session_id)
 
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            json.dumps({"root": str(root), "signature": signature}),
-            encoding="utf-8",
-        )
+        path.write_text(json.dumps(state), encoding="utf-8")
 
     except OSError:
         return
 
 
-def clear_signature(root: Path) -> None:
-    """Forget the last failure, so the next one blocks as new."""
+def clear_state(root: Path, session_id: str) -> None:
+    """Forget everything about this session, so the next failure is new."""
     try:
-        state_path(root).unlink(missing_ok=True)
+        state_path(root, session_id).unlink(missing_ok=True)
 
     except OSError:
         return
+
+
+def mark_event(root: Path, event: dict[str, Any], session_id: str) -> None:
+    """Record the Python file a write tool touched, for the Stop hook to check."""
+    tool_name = str(event.get("tool_name") or "").lower()
+
+    if tool_name not in WRITE_TOOL_NAMES:
+        return
+
+    file_path_text = (event.get("tool_input") or {}).get("file_path")
+
+    if not file_path_text:
+        return
+
+    file_path = Path(str(file_path_text))
+
+    if not file_path.is_absolute():
+        file_path = Path(str(event.get("cwd") or root)) / file_path
+
+    try:
+        relative_path = file_path.resolve().relative_to(root).as_posix()
+
+    except (OSError, ValueError):
+        return
+
+    if not relative_path.endswith(".py"):
+        return
+
+    state = read_state(root, session_id)
+    changed = [str(item) for item in state.get("changed") or []]
+
+    if relative_path not in changed:
+        changed.append(relative_path)
+
+    state["changed"] = changed
+    write_state(root, session_id, state)
+
+
+def marked_files(root: Path, session_id: str) -> list[Path]:
+    """The marked files that still exist, in a stable order."""
+    state = read_state(root, session_id)
+    files = [root / str(item) for item in state.get("changed") or []]
+
+    return sorted(path for path in files if path.is_file())
 
 
 def signature_of(findings: list[Finding]) -> str:
@@ -100,13 +155,19 @@ def signature_of(findings: list[Finding]) -> str:
     return hashlib.sha256(digest.encode("utf-8")).hexdigest()
 
 
-def report(root: Path, findings: list[Finding], warning: bool) -> str:
+def report(root: Path, findings: list[Finding], mode: str) -> str:
     """What the model or the user reads: the findings, and what the hook will do next."""
     shown = findings[:MAXIMUM_FINDINGS_SHOWN]
     hidden = len(findings) - len(shown)
 
-    if warning:
-        header = f"Blusher still finds {len(findings)} issue(s) under {root}; not blocking again."
+    if mode == "same":
+        header = f"Blusher still finds the same {len(findings)} issue(s) under {root}; not blocking again."
+
+    elif mode == "cap":
+        header = (
+            f"Blusher has blocked {MAXIMUM_BLOCKS_PER_SESSION} times in this session and still "
+            f"finds {len(findings)} issue(s) under {root}; not blocking again."
+        )
 
     else:
         header = f"Blusher found {len(findings)} issue(s) under {root}."
@@ -119,34 +180,49 @@ def report(root: Path, findings: list[Finding], warning: bool) -> str:
 
     lines += [
         "",
-        "Fix these, then stop again. Blusher blocks once per distinct failure; a later stop "
-        "with the same findings only warns.",
+        "Fix these, then stop again. Blusher blocks once per distinct set of findings, at most "
+        f"{MAXIMUM_BLOCKS_PER_SESSION} times in a session.",
     ]
 
     return "\n".join(lines)
 
 
-def decide(root: Path, findings: list[Finding], stop_hook_active: bool) -> dict[str, Any] | None:
-    """The decision for one stop: none when clean, a block for a new failure, a warning for the same one."""
+def decide(root: Path, session_id: str, findings: list[Finding]) -> dict[str, Any] | None:
+    """The decision for one stop: none when clean, a block for a new set, a warning otherwise."""
     if not findings:
-        clear_signature(root)
+        clear_state(root, session_id)
 
         return None
 
+    state = read_state(root, session_id)
     signature = signature_of(findings)
+    blocks = int(state.get("blocks") or 0)
 
-    if stop_hook_active or read_signature(root) == signature:
-        return {"systemMessage": report(root, findings, warning=True)}
+    if state.get("signature") == signature:
+        return {"systemMessage": report(root, findings, "same")}
 
-    write_signature(root, signature)
+    if blocks >= MAXIMUM_BLOCKS_PER_SESSION:
+        return {"systemMessage": report(root, findings, "cap")}
 
-    return {"decision": "block", "reason": report(root, findings, warning=False)}
+    state.update({"signature": signature, "blocks": blocks + 1, "root": str(root)})
+    write_state(root, session_id, state)
+
+    return {"decision": "block", "reason": report(root, findings, "block")}
 
 
-def run_hook() -> dict[str, Any] | None:
+def checked_sources(root: Path, config: object, session_id: str) -> list[Source]:
+    """The sources this stop checks: the marked files, or the whole repository when asked."""
+    if getattr(config, "hook_scope", "changed") == "repository":
+        return load_sources(root, python_files(root, config.exclude), config)
+
+    return load_sources(root, marked_files(root, session_id), config)
+
+
+def run_hook(mark: bool = False) -> dict[str, Any] | None:
     """Read the event, run the checks where the project opted in, and return the decision."""
     event = read_event()
     root = Path(str(event.get("cwd") or Path.cwd())).expanduser().resolve()
+    session_id = str(event.get("session_id") or "")
 
     if not root.is_dir() or config_file(root) is None:
         return None
@@ -157,10 +233,15 @@ def run_hook() -> dict[str, Any] | None:
     except ConfigError as error:
         return {"systemMessage": f"Blusher could not run: {error}"}
 
+    if mark:
+        mark_event(root, event, session_id)
+
+        return None
+
+    sources = checked_sources(root, config, session_id)
     findings: list[Finding] = []
-    sources = load_sources(root, python_files(root, config.exclude), config)
 
     for name in config.checks:
         findings.extend(CHECKS[name](sources, config))
 
-    return decide(root, sorted_findings(findings), bool(event.get("stop_hook_active")))
+    return decide(root, session_id, sorted_findings(findings))

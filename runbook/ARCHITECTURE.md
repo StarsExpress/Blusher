@@ -78,29 +78,35 @@ rewrite cannot quietly change what an override means.
 
 ## The Stop Hook
 
-`blusher hook` reads the event on stdin, takes its `cwd` as the root, and stays silent unless the
-project opted in with a `[tool.blusher]` table. It writes one file under the system temp folder,
-named by the hash of the root, holding the signature of the findings it last blocked on.
+Two events feed it. `PostToolUse` runs `blusher hook --mark`: it records the Python file the write
+touched in the session's state file. `Stop` reads that list and checks those files, or the whole
+repository when the project sets `hook-scope = "repository"`. A session that wrote nothing checks
+nothing, so a legacy repository is not blocked on findings that predate the session.
+
+The state file lives under the system temp folder, named by the repository and the session, and holds
+three things: the marked paths, the signature of the findings the hook last blocked on, and how many
+times it has blocked in this session.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Clean: no findings
-    Clean --> Clean: every stop, state file removed
-    Clean --> Blocked: findings, new signature
+    Clean --> Clean: pass, state removed
+    Clean --> Blocked: findings, new signature, blocks < 5
     Blocked --> Warned: same signature
-    Warned --> Warned: same signature, or stop_hook_active
-    Blocked --> Blocked: signature changed
-    Warned --> Blocked: signature changed
-    Blocked --> Clean: findings fixed
+    Warned --> Warned: same signature
+    Blocked --> Blocked: different signature, blocks < 5
+    Warned --> Blocked: different signature, blocks < 5
+    Blocked --> Warned: sixth block
     Warned --> Clean: findings fixed
 ```
 
 A block puts `{"decision": "block", "reason": ...}` on stdout; a warning puts `{"systemMessage": ...}`.
 Either way the process exits 0: a hook with a non-zero exit reports itself as broken, not as a finding.
 
-The bridge the DSH bundle uses always sends `stop_hook_active: false`, so the cap cannot rely on the
-host. It does not need to: the signature file is the cap, and a second cap would be a second rule to
-keep true. That is why this hook needs no dispatcher.
+The host's `stop_hook_active` is ignored on purpose. In a session with more than one Stop gate it says
+that some gate blocked the turn, not that this set of findings was ever seen; trusting it would let a
+new finding through exactly when another gate fired first. The session's own block count is the cap
+instead: five blocks, then warnings until a clean stop resets it.
 
 ## The Checks
 
@@ -108,7 +114,7 @@ keep true. That is why this hook needs no dispatcher.
 |---|---|
 | `format` | trailing whitespace, tab indentation, CRLF, more than two blank lines in a row, exactly one final newline |
 | `style` | module docstring, type hints on every parameter and return, blank line before `elif`/`else`/`except`/`finally`, the configured line length, comment and docstring paragraphs end in `. ? !`, module constants above the functions, at most six statements in a row without a blank line |
-| `names` | functions are `snake_case`, classes are `CapWords`, no known abbreviation and no one-letter name, no bound name hides a builtin, module constants may be `UPPER_SNAKE_CASE` |
+| `names` | functions are `snake_case` (unittest's lifecycle names and `visit_` + `CapWords` excepted), classes are `CapWords`, no known abbreviation and no one-letter name except `i j k x y z`, no bound name hides a builtin, module constants may be `UPPER_SNAKE_CASE` |
 
 A file that cannot be read or parsed is a finding of the check that needed it, never a silent skip. The
 checks read Python files only; the product makes no claim about other languages in v0.
@@ -127,8 +133,9 @@ The rule ids, in the order the report lists them:
 
 `[tool.blusher]` lives in a `pyproject.toml`, found by walking up from the target. The nearest table is
 used whole: no key is merged from a file farther up, because a merge is how a policy becomes a second
-implementation of resolution. `line-length`, `exclude`, `checks` and `overrides` are the keys; anything
-else is an error, and so is a value of the wrong type.
+implementation of resolution. `line-length`, `exclude`, `checks`, `overrides` and `hook-scope` are the
+keys; anything else is an error, and so is a value of the wrong type. `hook-scope` is `"changed"` (the
+files the session wrote) or `"repository"` (the whole tree at every stop).
 
 `[[tool.blusher.overrides]]` entries are validated at load time: a `path` glob, a non-empty `ignore`
 list of known rule ids, and no other key. An unknown id stops the run, because a rule switched off by a

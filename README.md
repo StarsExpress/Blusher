@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
@@ -23,7 +23,7 @@ that project uses without knowing about it.
 **As Python package** — this carries the checks the plugin calls, pinned to a tag:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.2.0"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.3.0"
 ```
 
 > [!IMPORTANT]
@@ -31,7 +31,7 @@ pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.2.0"
 > so in a `systemMessage` and exits 0 instead of blocking, because a missing installation is not a
 > finding.
 
-To try the package without choosing a version, leave the `@v0.2.0` off; pip then installs the tip of
+To try the package without choosing a version, leave the `@v0.3.0` off; pip then installs the tip of
 the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
 installed direct reference as satisfied:
 
@@ -105,6 +105,7 @@ checks = ["format", "style", "names"]
 | `line-length` | 100 | The longest line `style` accepts |
 | `exclude` | `[]` | Glob patterns, matched against the path and its file name |
 | `checks` | all three | Which checks `blusher check` and the hook run when no flag is given |
+| `hook-scope` | `"changed"` | What the Stop hook checks: the files the session wrote, or `"repository"` |
 
 An unknown key, an unknown check name, a value of the wrong type or broken TOML is an error, not a
 silent default.
@@ -161,7 +162,9 @@ A file that cannot be read or parsed reports `unreadable` or `syntax`; an overri
 
 - functions are `snake_case`
 - classes are `CapWords`
-- no one-letter name and no known abbreviation (`cfg`, `ctx`, `err`, `msg`, `tmp`, `val`, …)
+- no one-letter name and no known abbreviation (`cfg`, `ctx`, `err`, `msg`, `tmp`, `val`, …), except
+  the conventional `i`, `j`, `k`, `x`, `y`, `z`
+- unittest's lifecycle methods (`setUp`, `tearDown`, …) and `visit_` + `CapWords` keep their names
 - a bound name does not hide a builtin
 - module constants may be `UPPER_SNAKE_CASE`
 
@@ -169,17 +172,34 @@ All three read Python files only. A file that cannot be read or parsed is report
 
 ## Hooks
 
-The Stop hook runs the configured checks when a session stops. It blocks **once per distinct set of
-findings**, then only warns while the same set is still there, so a check a session cannot satisfy
-cannot force another turn forever. A clean stop forgets the failure, so the next one blocks again.
+Two hooks: a `PostToolUse` hook marks the Python file a write touched, and the `Stop` hook checks the
+files the session wrote. A legacy repository is therefore not blocked on findings that were there
+before anyone touched it.
+
+The Stop hook blocks **once per distinct set of findings**, then only warns while the same set is still
+there, and stops blocking after five blocks in a session. The cap is the backstop for an agent that
+keeps editing without fixing, which would change the signature with every line shift. A clean stop
+forgets the failure, so the next one blocks again.
+
+The hook ignores the host's `stop_hook_active`: another hook blocking a turn says nothing about whether
+this set was ever seen, and trusting it would let a new finding through whenever some other gate
+blocked first.
 
 The hook acts only where the project opted in: a folder whose nearest `pyproject.toml` carries
 `[tool.blusher]`. A plugin installed for every project must not lint a repository that never asked for
 it. It always exits 0 and puts its decision in JSON.
 
+To check the whole repository at every stop instead of the files the session wrote:
+
+```toml
+[tool.blusher]
+hook-scope = "repository"
+```
+
 ### Claude Code
 
-Install it from "Dual Install" above; the plugin registers the Stop hook and `/check`. A project that
+Install it from "Dual Install" above; the plugin registers the `PostToolUse` marker, the Stop hook
+and `/check`. A project that
 prefers its own settings can copy `hooks/hooks.json` and `scripts/check.py` into its `.claude/`
 instead. `scripts/check.py` is a thin launcher: it imports `blusher` and says so in a `systemMessage`
 when the package is missing, so a plugin without its package never blocks a session.
@@ -188,8 +208,20 @@ when the package is missing, so a plugin without its package never blocks a sess
 
 `dsh/` is a DSH bundle that runs the same hook through
 [`@deepseek-ai/dsh-hooks-claude-code`](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/experimental/hooks-claude-code/README.md).
-`dsh/README.md` has the two-step install. The bridge always reports `stop_hook_active: false`, so the
-hook owns the cap itself; no dispatcher is needed.
+`dsh/README.md` has the two-step install. The bundle registers `PostToolUse` and `Stop`; the bridge
+always reports `stop_hook_active: false`, which the hook ignores anyway, because the signature file and
+the session cap are its own.
+
+## Upgrading From 0.2.0
+
+- The hook now checks the files the session wrote, not the whole repository. Set
+  `hook-scope = "repository"` to keep the old behavior.
+- The plugin and the DSH bundle register a `PostToolUse` marker: update the install, or the Stop hook
+  has nothing to check.
+- A new finding blocks even when another hook already blocked the turn; a session stops blocking after
+  five blocks.
+- `setUp`, `tearDown`, `visit_FunctionDef`-style names and `i`, `j`, `k`, `x`, `y`, `z` are no longer
+  reported.
 
 ## Upgrading From 0.1.0
 

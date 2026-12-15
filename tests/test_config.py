@@ -156,3 +156,22 @@ def test_a_version_0_1_table_still_works(tmp_path: Path) -> None:
     loaded = load_config(write_project(tmp_path, {}, config="[tool.blusher]\n"))
 
     assert loaded.overrides == ()
+
+
+def test_hook_scope_defaults_to_changed(tmp_path: Path) -> None:
+    assert load_config(write_project(tmp_path, {})).hook_scope == "changed"
+
+
+def test_hook_scope_repository_is_parsed(tmp_path: Path) -> None:
+    loaded = load_config(
+        write_project(tmp_path, {}, config='[tool.blusher]\nhook-scope = "repository"\n')
+    )
+
+    assert loaded.hook_scope == "repository"
+
+
+def test_an_unknown_hook_scope_is_an_error(tmp_path: Path) -> None:
+    config = '[tool.blusher]\nhook-scope = "everything"\n'
+
+    with pytest.raises(ConfigError, match="hook-scope"):
+        load_config(write_project(tmp_path, {}, config=config))

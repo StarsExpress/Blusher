@@ -44,6 +44,20 @@ ABBREVIATIONS = {
     "vals",
 }
 FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+# Framework names that are not the project's to spell: unittest's lifecycle and NodeVisitor's dispatch.
+UNITTEST_METHOD_NAMES = {
+    "setUp",
+    "tearDown",
+    "setUpClass",
+    "tearDownClass",
+    "asyncSetUp",
+    "asyncTearDown",
+    "asyncSetUpClass",
+    "asyncTearDownClass",
+}
+VISIT_PATTERN = re.compile(r"^visit_[A-Z][A-Za-z0-9_]*$")
+# Conventional loop indices and coordinates; every other one-letter name is still reported.
+ALLOWED_SINGLE_LETTERS = {"i", "j", "k", "x", "y", "z"}
 
 
 def run(
@@ -109,7 +123,7 @@ def definition_findings(display_path: str, tree: ast.Module) -> list[Finding]:
 
     for node in ast.walk(tree):
         if isinstance(node, FUNCTION_DEFINITIONS):
-            if not SNAKE_CASE_PATTERN.match(node.name):
+            if not allowed_function_name(node.name):
                 findings.append(
                     Finding(
                         "names",
@@ -135,6 +149,14 @@ def definition_findings(display_path: str, tree: ast.Module) -> list[Finding]:
                 )
 
     return findings
+
+
+def allowed_function_name(name: str) -> bool:
+    """Whether a function name is one the framework gives, or plain snake_case."""
+    if name in UNITTEST_METHOD_NAMES or VISIT_PATTERN.match(name):
+        return True
+
+    return bool(SNAKE_CASE_PATTERN.match(name))
 
 
 def binding_findings(display_path: str, tree: ast.Module) -> list[Finding]:
@@ -246,7 +268,7 @@ def is_abbreviation(name: str) -> bool:
     stripped = name.strip("_")
 
     if len(stripped) == 1:
-        return True
+        return stripped not in ALLOWED_SINGLE_LETTERS
 
     return any(
         word in ABBREVIATIONS for word in stripped.lower().split("_")

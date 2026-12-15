@@ -51,12 +51,41 @@ def test_an_abbreviated_name_is_reported() -> None:
 def test_a_one_letter_name_is_reported() -> None:
     snippet = (
         '"""A module."""\n\n\ndef run() -> int:\n    """Count."""\n'
-        "    i = 1\n\n    return i\n"
+        "    q = 1\n\n    return q\n"
     )
 
     assert any(
-        "spell `i` out in full" in message for message in name_findings(snippet)
+        "spell `q` out in full" in message for message in name_findings(snippet)
     )
+
+
+def test_a_loop_index_and_coordinates_are_allowed() -> None:
+    snippet = (
+        '"""A module."""\n\n\ndef run() -> int:\n    """Count."""\n'
+        "    total = 0\n\n    for i in range(3):\n        x = i\n        y = 1\n"
+        "        total += x + y\n\n    return total\n"
+    )
+
+    assert name_findings(snippet) == []
+
+
+def test_a_unittest_lifecycle_method_is_allowed() -> None:
+    snippet = (
+        '"""A module."""\n\n\nclass Example:\n    """A case."""\n\n'
+        "    def setUp(self) -> None:\n        \"\"\"Set up.\"\"\"\n"
+        "        self.value = 1\n"
+    )
+
+    assert name_findings(snippet) == []
+
+
+def test_a_nodevisitor_method_is_allowed() -> None:
+    snippet = (
+        '"""A module."""\n\n\ndef visit_FunctionDef(node: object) -> None:\n'
+        '    """Visit one node."""\n    print(node)\n'
+    )
+
+    assert name_findings(snippet) == []
 
 
 def test_a_name_that_shadows_a_builtin_is_reported() -> None:

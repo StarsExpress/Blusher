@@ -54,8 +54,24 @@ def test_every_hook_argument_points_at_a_file_that_exists() -> None:
     )
 
 
-def test_the_stop_event_is_the_only_one_registered() -> None:
-    assert list(load(HOOKS)["hooks"]) == ["Stop"]
+def test_the_stop_hook_and_the_mark_are_registered() -> None:
+    hooks = load(HOOKS)["hooks"]
+
+    assert set(hooks) == {"PostToolUse", "Stop"}
+
+    post_tool = hooks["PostToolUse"][0]["hooks"][0]
+
+    assert "--mark" in post_tool["args"]
+
+
+def test_the_dsh_bundle_registers_the_mark_too() -> None:
+    hooks = load(DSH / "hooks.json")["hooks"]
+
+    assert set(hooks) == {"PostToolUse", "Stop"}
+
+    post_tool = hooks["PostToolUse"][0]["hooks"][0]
+
+    assert post_tool["command"] == "python3 -m blusher hook --mark"
 
 
 def test_the_marketplace_lists_this_plugin() -> None:
