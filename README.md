@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.3.1-blue)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-0.4.0-blue)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
@@ -20,14 +20,14 @@ and it runs beside whatever else that project uses without knowing about it.
 > |---|---|
 > | `blank-before-branch` | A blank line before `elif`, `else`, `except`, `finally` |
 > | `statement-wall` | No more than six statements in a row without a blank line |
-> | `constants-above-functions` | A module constant above the functions that use it |
+> | `constants-above-functions` | A module constant above the first function or class (a constant that uses one of them is exempt) |
 > | `abbreviation` | `cfg`, `tmp`, `msg` … spelled out, and one-letter names outside `i j k x y z` |
 > | `comment-period` | A comment block ends in `.`, `?` or `!` |
 >
 > On the example below, `ruff format` and Black change nothing, and `ruff check --select ALL
 > --preview` reports only its own copyright-header demand; Blusher reports five findings.
 >
-> So the answer to "why not just Ruff?" is *both*:
+> So Blusher *complements* Ruff:
 > - Ruff — formatting and rules it already states well.
 > - Blusher — whether code reads the way it should.
 
@@ -74,7 +74,7 @@ load.py:21:1: [style:constants-above-functions] move the constant above the func
 **As Python package** — this carries the checks the plugin calls, pinned to a tag:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.3.1"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.4.0"
 ```
 
 > [!IMPORTANT]
@@ -82,7 +82,7 @@ pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.3.1"
 > so in a `systemMessage` and exits 0 instead of blocking, because a missing installation is not a
 > finding.
 
-To try the package without choosing a version, leave the `@v0.3.1` off; pip then installs the tip of
+To try the package without choosing a version, leave the `@v0.4.0` off; pip then installs the tip of
 the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
 installed direct reference as satisfied:
 
@@ -157,6 +157,9 @@ checks = ["format", "style", "names"]
 | `exclude` | `[]` | Glob patterns, matched against the path and its file name |
 | `checks` | all three | Which checks `blusher check` and the hook run when no flag is given |
 | `hook-scope` | `"changed"` | What the Stop hook checks: the files the session wrote, or `"repository"` |
+| `extra-rules` | `[]` | Opt-in rules to run: `dataframe-name` |
+| `dataframe-factories` | the readers and constructors | Call names whose result is a DataFrame |
+| `allowed-short-names` | `i j k x y z` | One-letter names `abbreviation` lets through; `[]` allows none |
 
 An unknown key, an unknown check name, a value of the wrong type or broken TOML is an error, not a
 silent default.
@@ -185,13 +188,13 @@ A finding names its check and its rule, `[style:type-hints]`, and an override na
 |---|---|
 | `format` | `trailing-whitespace`, `tab-indentation`, `crlf-line-ending`, `blank-line-run`, `final-newline` |
 | `style` | `module-docstring`, `type-hints`, `blank-before-branch`, `line-length`, `comment-period`, `docstring-period`, `constants-above-functions`, `statement-wall` |
-| `names` | `snake-case`, `cap-words`, `abbreviation`, `builtin-shadow` |
+| `names` | `snake-case`, `cap-words`, `abbreviation`, `builtin-shadow`, `dataframe-name` (opt-in) |
 
 A file that cannot be read or parsed reports `unreadable` or `syntax`; an override may ignore those too.
 
 ## Checks
 
-The box at the top says which of these Ruff and Black already do; the rest are Blusher's own.
+The box at the top lists the rules Ruff and Black don't cover.
 
 `format` — what a formatter would have removed:
 
@@ -208,7 +211,7 @@ The box at the top says which of these Ruff and Black already do; the rest are B
 - a blank line before `elif`, `else`, `except` and `finally`
 - the configured line length
 - a comment block and every docstring paragraph end in `.`, `?` or `!`
-- module constants above the functions
+- module constants above the first function or class (a constant that uses one of them is exempt)
 - at most six statements in a row without a blank line
 
 `names`:
@@ -216,10 +219,33 @@ The box at the top says which of these Ruff and Black already do; the rest are B
 - functions are `snake_case`
 - classes are `CapWords`
 - no one-letter name and no known abbreviation (`cfg`, `ctx`, `err`, `msg`, `tmp`, `val`, …), except
-  the conventional `i`, `j`, `k`, `x`, `y`, `z`
+  the conventional `i`, `j`, `k`, `x`, `y`, `z` (`allowed-short-names` changes that list; `[]` reports
+  every one-letter name)
 - unittest's lifecycle methods (`setUp`, `tearDown`, …) and `visit_` + `CapWords` keep their names
-- a bound name does not hide a builtin
+- a bound name does not hide a builtin; a name bound directly in a class body is an attribute, so an
+  ORM or dataclass field may be `id` or `type` without a finding
 - module constants may be `UPPER_SNAKE_CASE`
+
+### DataFrame names (opt-in)
+
+A project that uses pandas can turn on a sixth names rule: a name bound from a DataFrame reader or
+constructor ends in `_df`.
+
+```toml
+[tool.blusher]
+extra-rules = ["dataframe-name"]
+```
+
+```python
+stats = pd.read_excel("a.xlsx")                     # reported: `stats` should end in `_df`
+df = pd.DataFrame()                                 # reported: `df` is too short
+season_df = pd.read_excel("a.xlsx")                 # clean
+sheets = pd.read_excel("a.xlsx", sheet_name=None)   # clean: this read returns a dict
+```
+
+The factories are `DataFrame`, `concat`, `merge` and `read_csv`/`read_excel`/`read_json`/
+`read_parquet`/`read_sql`; `dataframe-factories` replaces the list. The rule is off by default because
+most projects do not use pandas, and it matches the call's name rather than importing pandas.
 
 All three read Python files only. A file that cannot be read or parsed is reported, never skipped.
 

@@ -29,8 +29,13 @@ RULE_IDS = {
         "cap-words",
         "abbreviation",
         "builtin-shadow",
+        "dataframe-name",
     ),
 }
+
+# Rules that are off until `extra-rules` names them, because they only make sense for a project that
+# uses the library they are about.
+OPT_IN_RULE_IDS = ("dataframe-name",)
 
 # Findings about the file rather than about the code; they have ids so an override can reach them.
 DIAGNOSTIC_RULE_IDS = ("unreadable", "syntax")
@@ -41,3 +46,18 @@ KNOWN_RULE_IDS = frozenset(
 
 DEFAULT_LINE_LENGTH = 100
 MINIMUM_LINE_LENGTH = 20
+
+# One-letter names that read as notation rather than as an abbreviation.
+DEFAULT_ALLOWED_SHORT_NAMES = ("i", "j", "k", "x", "y", "z")
+
+# Calls whose result is a DataFrame; matched by the last name in the call, so `pd.read_csv` counts.
+DEFAULT_DATAFRAME_FACTORIES = (
+    "DataFrame",
+    "concat",
+    "merge",
+    "read_csv",
+    "read_excel",
+    "read_json",
+    "read_parquet",
+    "read_sql",
+)
