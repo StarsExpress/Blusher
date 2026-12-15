@@ -118,8 +118,8 @@ instead: five blocks since the last clean stop, then warnings until a clean stop
 | Check | Rules |
 |---|---|
 | `format` | trailing whitespace, tab indentation, CRLF, more than two blank lines in a row, exactly one final newline |
-| `style` | module docstring, type hints on every parameter and return, blank line before `elif`/`else`/`except`/`finally`, the configured line length, comment and docstring paragraphs end in `. ? !`, module constants above the functions, at most six statements in a row without a blank line |
-| `names` | functions are `snake_case` (unittest's lifecycle names and `visit_` + `CapWords` excepted), classes are `CapWords`, no known abbreviation and no one-letter name except `i j k x y z`, no bound name hides a builtin, module constants may be `UPPER_SNAKE_CASE` |
+| `style` | module docstring, type hints on every parameter and return, blank line before `elif`/`else`/`except`/`finally`, the configured line length, comment and docstring paragraphs end in `. ? !`, module constants above the first function or class (a constant that uses one of them is exempt), at most six statements in a row without a blank line |
+| `names` | functions are `snake_case` (unittest's lifecycle names and `visit_` + `CapWords` excepted), classes are `CapWords`, no known abbreviation and no one-letter name outside `allowed-short-names`, no bound name hides a builtin (a class-body attribute is not a shadow), module constants may be `UPPER_SNAKE_CASE`; the opt-in `dataframe-name` asks a name from a DataFrame factory to end in `_df` |
 
 A file that cannot be read or parsed is a finding of the check that needed it, never a silent skip. The
 checks read Python files only; the product makes no claim about other languages in v0.
@@ -130,7 +130,7 @@ The rule ids, in the order the report lists them:
 |---|---|
 | `format` | `trailing-whitespace`, `tab-indentation`, `crlf-line-ending`, `blank-line-run`, `final-newline` |
 | `style` | `module-docstring`, `type-hints`, `blank-before-branch`, `line-length`, `comment-period`, `docstring-period`, `constants-above-functions`, `statement-wall` |
-| `names` | `snake-case`, `cap-words`, `abbreviation`, `builtin-shadow` |
+| `names` | `snake-case`, `cap-words`, `abbreviation`, `builtin-shadow`, `dataframe-name` (opt-in) |
 
 `unreadable` and `syntax` are diagnostics rather than rules, with ids so an override can reach them.
 
@@ -138,9 +138,13 @@ The rule ids, in the order the report lists them:
 
 `[tool.blusher]` lives in a `pyproject.toml`, found by walking up from the target. The nearest table is
 used whole: no key is merged from a file farther up, because a merge is how a policy becomes a second
-implementation of resolution. `line-length`, `exclude`, `checks`, `overrides` and `hook-scope` are the
-keys; anything else is an error, and so is a value of the wrong type. `hook-scope` is `"changed"` (the
-files the session wrote) or `"repository"` (the whole tree at every stop).
+implementation of resolution. `line-length`, `exclude`, `checks`, `overrides`, `hook-scope`,
+`extra-rules`, `dataframe-factories` and `allowed-short-names` are the keys; anything else is an error,
+and so is a value of the wrong type. `hook-scope` is `"changed"` (the files the session wrote) or
+`"repository"` (the whole tree at every stop). `extra-rules` names rules that are off by default
+(`dataframe-name` today), `dataframe-factories` replaces the call names that rule matches, and
+`allowed-short-names` replaces the one-letter allowlist that `abbreviation` uses (an empty list allows
+none).
 
 `[[tool.blusher.overrides]]` entries are validated at load time: a `path` glob, a non-empty `ignore`
 list of known rule ids, and no other key. An unknown id stops the run, because a rule switched off by a

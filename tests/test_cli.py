@@ -213,3 +213,15 @@ def test_content_that_is_not_utf8_exits_two(tmp_path: Path, monkeypatch, capsys)
 
 def test_a_path_without_content_exits_two() -> None:
     assert main(["check", "--path", "module.py"]) == 2
+
+
+def test_the_dataframe_rule_is_enabled_by_config(tmp_path: Path, capsys) -> None:
+    config = '[tool.blusher]\nextra-rules = ["dataframe-name"]\n'
+    module = (
+        '"""A module."""\n\n\ndef load() -> None:\n'
+        '    """Load."""\n    stats = pd.read_csv("a.csv")\n'
+    )
+    write_project(tmp_path, {"app.py": module}, config=config)
+
+    assert main(["check", str(tmp_path)]) == 1
+    assert "[names:dataframe-name]" in capsys.readouterr().out

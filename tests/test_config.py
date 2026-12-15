@@ -175,3 +175,58 @@ def test_an_unknown_hook_scope_is_an_error(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="hook-scope"):
         load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_extra_rules_are_parsed(tmp_path: Path) -> None:
+    config = '[tool.blusher]\nextra-rules = ["dataframe-name"]\n'
+    loaded = load_config(write_project(tmp_path, {}, config=config))
+
+    assert loaded.extra_rules == ("dataframe-name",)
+
+
+def test_an_unknown_extra_rule_is_an_error_and_is_named(tmp_path: Path) -> None:
+    config = '[tool.blusher]\nextra-rules = ["spelling"]\n'
+
+    with pytest.raises(ConfigError, match="spelling"):
+        load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_dataframe_factories_default_to_the_readers(tmp_path: Path) -> None:
+    loaded = load_config(write_project(tmp_path, {}))
+
+    assert "read_csv" in loaded.dataframe_factories
+    assert "DataFrame" in loaded.dataframe_factories
+
+
+def test_dataframe_factories_can_be_replaced(tmp_path: Path) -> None:
+    config = '[tool.blusher]\ndataframe-factories = ["make_frame"]\n'
+    loaded = load_config(write_project(tmp_path, {}, config=config))
+
+    assert loaded.dataframe_factories == ("make_frame",)
+
+
+def test_a_dataframe_factory_must_be_a_non_empty_name(tmp_path: Path) -> None:
+    config = '[tool.blusher]\ndataframe-factories = [""]\n'
+
+    with pytest.raises(ConfigError, match="dataframe-factories"):
+        load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_allowed_short_names_default_to_the_notation(tmp_path: Path) -> None:
+    loaded = load_config(write_project(tmp_path, {}))
+
+    assert loaded.allowed_short_names == ("i", "j", "k", "x", "y", "z")
+
+
+def test_allowed_short_names_may_be_empty(tmp_path: Path) -> None:
+    config = "[tool.blusher]\nallowed-short-names = []\n"
+    loaded = load_config(write_project(tmp_path, {}, config=config))
+
+    assert loaded.allowed_short_names == ()
+
+
+def test_a_short_name_must_be_one_character(tmp_path: Path) -> None:
+    config = '[tool.blusher]\nallowed-short-names = ["xy"]\n'
+
+    with pytest.raises(ConfigError, match="allowed-short-names"):
+        load_config(write_project(tmp_path, {}, config=config))

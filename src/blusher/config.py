@@ -24,15 +24,27 @@ else:  # pragma: no cover
 
 from blusher.checks import CHECKS
 from blusher.settings import (
+    DEFAULT_ALLOWED_SHORT_NAMES,
+    DEFAULT_DATAFRAME_FACTORIES,
     DEFAULT_LINE_LENGTH,
     KNOWN_RULE_IDS,
     MINIMUM_LINE_LENGTH,
+    OPT_IN_RULE_IDS,
 )
 
 CONFIG_FILE_NAME = "pyproject.toml"
 TOOL_KEY = "tool"
 TABLE_KEY = "blusher"
-KNOWN_KEYS = {"line-length", "exclude", "checks", "overrides", "hook-scope"}
+KNOWN_KEYS = {
+    "line-length",
+    "exclude",
+    "checks",
+    "overrides",
+    "hook-scope",
+    "extra-rules",
+    "dataframe-factories",
+    "allowed-short-names",
+}
 OVERRIDE_KEYS = {"path", "ignore"}
 HOOK_SCOPES = ("changed", "repository")
 
@@ -58,6 +70,9 @@ class Config:
     checks: tuple[str, ...] = tuple(CHECKS)
     overrides: tuple[Override, ...] = ()
     hook_scope: str = "changed"
+    extra_rules: tuple[str, ...] = ()
+    dataframe_factories: tuple[str, ...] = DEFAULT_DATAFRAME_FACTORIES
+    allowed_short_names: tuple[str, ...] = DEFAULT_ALLOWED_SHORT_NAMES
     directory: Path | None = field(default=None, compare=False)
 
 
@@ -163,6 +178,13 @@ def parse_table(table: dict[str, Any], path: Path) -> Config:
         checks=tuple(checks),
         overrides=parse_overrides(table.get("overrides", []), path),
         hook_scope=parse_hook_scope(table.get("hook-scope", "changed"), path),
+        extra_rules=parse_extra_rules(table.get("extra-rules", []), path),
+        dataframe_factories=parse_dataframe_factories(
+            table.get("dataframe-factories", list(DEFAULT_DATAFRAME_FACTORIES)), path
+        ),
+        allowed_short_names=parse_short_names(
+            table.get("allowed-short-names", list(DEFAULT_ALLOWED_SHORT_NAMES)), path
+        ),
         directory=path.parent,
     )
 
@@ -176,6 +198,52 @@ def parse_hook_scope(value: Any, path: Path) -> str:
         )
 
     return value
+
+
+def parse_extra_rules(value: Any, path: Path) -> tuple[str, ...]:
+    """Validate `extra-rules`: a list of opt-in rule ids, each one known."""
+    unknown = (
+        [
+            str(rule)
+            for rule in value
+            if not isinstance(rule, str) or rule not in OPT_IN_RULE_IDS
+        ]
+        if isinstance(value, list)
+        else []
+    )
+
+    if not isinstance(value, list) or unknown:
+        raise ConfigError(
+            f"extra-rules in [tool.blusher] of {path} must be a list drawn from "
+            f"{', '.join(OPT_IN_RULE_IDS)}"
+            + (f"; unknown: {', '.join(unknown)}" if unknown else "")
+        )
+
+    return tuple(dict.fromkeys(value))
+
+
+def parse_dataframe_factories(value: Any, path: Path) -> tuple[str, ...]:
+    """Validate `dataframe-factories`: a list of non-empty call names."""
+    if not isinstance(value, list) or not all(
+        isinstance(name, str) and name.strip() for name in value
+    ):
+        raise ConfigError(
+            f"dataframe-factories in [tool.blusher] of {path} must be a list of non-empty names"
+        )
+
+    return tuple(name.strip() for name in value)
+
+
+def parse_short_names(value: Any, path: Path) -> tuple[str, ...]:
+    """Validate `allowed-short-names`: a list of single characters; empty means none are allowed."""
+    if not isinstance(value, list) or not all(
+        isinstance(name, str) and len(name) == 1 for name in value
+    ):
+        raise ConfigError(
+            f"allowed-short-names in [tool.blusher] of {path} must be a list of one-character names"
+        )
+
+    return tuple(value)
 
 
 def parse_overrides(value: Any, path: Path) -> tuple[Override, ...]:

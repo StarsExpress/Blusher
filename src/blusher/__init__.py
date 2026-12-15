@@ -1,3 +1,3 @@
 """blusher: the appearance checks a repository runs on itself."""
 
-__version__ = "0.3.1"
+__version__ = "0.4.0"
