@@ -120,7 +120,7 @@ instead: five blocks since the last clean stop, then warnings until a clean stop
 | Check | Rules |
 |---|---|
 | `format` | trailing whitespace, tab indentation, CRLF, more than two blank lines in a row, exactly one final newline |
-| `style` | module docstring, type hints on every parameter and return, blank line before `elif`/`else`/`except`/`finally`, the configured line length, comment and docstring paragraphs end in `. ? !`, module constants above the first function or class (a constant that uses one of them is exempt), at most six statements in a row without a blank line |
+| `style` | module docstring, type hints on every parameter and return, blank line before `elif`/`else`/`except`/`finally`, the configured line length, comment and docstring paragraphs end in `. ? !`, module constants above the first function or class (a constant that uses one of them is exempt), at most six statements in a row without a blank line, a blank line after a nested block ends |
 | `names` | functions are `snake_case` (unittest's lifecycle names and `visit_` + `CapWords` excepted), classes are `CapWords`, no known abbreviation and no one-letter name outside `allowed-short-names`, no bound name hides a builtin (a class-body attribute is not a shadow), module constants may be `UPPER_SNAKE_CASE`; the opt-in `dataframe-name` asks a name from a DataFrame factory to end in `_df` |
 
 A file that cannot be read or parsed is a finding of the check that needed it, never a silent skip. The
@@ -131,7 +131,7 @@ The rule ids, in the order the report lists them:
 | Check | Rule ids |
 |---|---|
 | `format` | `trailing-whitespace`, `tab-indentation`, `crlf-line-ending`, `blank-line-run`, `final-newline` |
-| `style` | `module-docstring`, `type-hints`, `blank-before-branch`, `line-length`, `comment-period`, `docstring-period`, `constants-above-functions`, `statement-wall` |
+| `style` | `module-docstring`, `type-hints`, `blank-before-branch`, `line-length`, `comment-period`, `docstring-period`, `constants-above-functions`, `statement-wall`, `blank-after-nested` |
 | `names` | `snake-case`, `cap-words`, `abbreviation`, `builtin-shadow`, `dataframe-name` (opt-in) |
 
 `unreadable` and `syntax` are diagnostics rather than rules, with ids so an override can reach them.
