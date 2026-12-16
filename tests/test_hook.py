@@ -253,3 +253,109 @@ def test_the_cap_resets_after_a_clean_stop(tmp_path: Path, monkeypatch) -> None:
     write_project(tmp_path, {"module.py": BAD_MODULE})
     mark(monkeypatch, tmp_path, "module.py")
     assert call_hook(monkeypatch, tmp_path)["decision"] == "block"
+
+
+def mark_for_feedback(monkeypatch, folder: Path, name: str) -> dict | None:
+    """Run the write hook for one file and return its payload."""
+    feed(
+        monkeypatch,
+        {
+            "hook_event_name": "PostToolUse",
+            "cwd": str(folder),
+            "session_id": "s1",
+            "tool_name": "Write",
+            "tool_input": {"file_path": str(folder / name)},
+        },
+    )
+
+    return hook.run_hook(mark=True)
+
+
+def test_write_feedback_is_off_by_default(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path, {"module.py": BAD_MODULE})
+
+    assert mark_for_feedback(monkeypatch, tmp_path, "module.py") is None
+
+
+def test_write_feedback_reports_the_file_just_written(
+    tmp_path: Path, monkeypatch
+) -> None:
+    write_project(
+        tmp_path,
+        {"module.py": BAD_MODULE},
+        config='[tool.blusher]\npost-write-feedback = true\n',
+    )
+    payload = mark_for_feedback(monkeypatch, tmp_path, "module.py")
+
+    assert payload is not None
+    assert "module.py" in payload["feedback"]
+    assert "[style:module-docstring]" in payload["feedback"]
+
+
+def test_write_feedback_is_silent_for_a_clean_file(tmp_path: Path, monkeypatch) -> None:
+    write_project(
+        tmp_path,
+        {"module.py": CLEAN_MODULE},
+        config='[tool.blusher]\npost-write-feedback = true\n',
+    )
+
+    assert mark_for_feedback(monkeypatch, tmp_path, "module.py") is None
+
+
+def test_write_feedback_honors_exclude(tmp_path: Path, monkeypatch) -> None:
+    config = '[tool.blusher]\npost-write-feedback = true\nexclude = ["migrations"]\n'
+    write_project(tmp_path, {"migrations/m.py": BAD_MODULE}, config=config)
+
+    assert mark_for_feedback(monkeypatch, tmp_path, "migrations/m.py") is None
+
+
+def test_write_feedback_honors_overrides(tmp_path: Path, monkeypatch) -> None:
+    config = (
+        "[tool.blusher]\npost-write-feedback = true\n"
+        "[[tool.blusher.overrides]]\n"
+        'path = "tests/**"\n'
+        'ignore = ["type-hints", "abbreviation"]\n'
+    )
+    write_project(
+        tmp_path,
+        {"tests/test_x.py": '"""A test."""\n\n\ndef test_x(tmp_path):\n    assert tmp_path\n'},
+        config=config,
+    )
+
+    assert mark_for_feedback(monkeypatch, tmp_path, "tests/test_x.py") is None
+
+
+def test_write_feedback_honors_the_check_selection(
+    tmp_path: Path, monkeypatch
+) -> None:
+    config = '[tool.blusher]\npost-write-feedback = true\nchecks = ["names"]\n'
+    write_project(tmp_path, {"module.py": BAD_MODULE}, config=config)
+
+    assert mark_for_feedback(monkeypatch, tmp_path, "module.py") is None
+
+
+def test_write_feedback_ignores_a_non_python_file(
+    tmp_path: Path, monkeypatch
+) -> None:
+    write_project(
+        tmp_path,
+        {"notes.txt": "hello\n"},
+        config='[tool.blusher]\npost-write-feedback = true\n',
+    )
+
+    assert mark_for_feedback(monkeypatch, tmp_path, "notes.txt") is None
+
+
+def test_write_feedback_still_marks_the_file_for_the_stop_hook(
+    tmp_path: Path, monkeypatch
+) -> None:
+    write_project(
+        tmp_path,
+        {"module.py": BAD_MODULE},
+        config='[tool.blusher]\npost-write-feedback = true\n',
+    )
+    mark_for_feedback(monkeypatch, tmp_path, "module.py")
+    decision = call_hook(monkeypatch, tmp_path)
+
+    assert decision is not None
+    assert decision["decision"] == "block"

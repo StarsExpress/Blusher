@@ -44,6 +44,7 @@ KNOWN_KEYS = {
     "extra-rules",
     "dataframe-factories",
     "allowed-short-names",
+    "post-write-feedback",
 }
 OVERRIDE_KEYS = {"path", "ignore"}
 HOOK_SCOPES = ("changed", "repository")
@@ -73,6 +74,7 @@ class Config:
     extra_rules: tuple[str, ...] = ()
     dataframe_factories: tuple[str, ...] = DEFAULT_DATAFRAME_FACTORIES
     allowed_short_names: tuple[str, ...] = DEFAULT_ALLOWED_SHORT_NAMES
+    post_write_feedback: bool = False
     directory: Path | None = field(default=None, compare=False)
 
 
@@ -185,6 +187,9 @@ def parse_table(table: dict[str, Any], path: Path) -> Config:
         allowed_short_names=parse_short_names(
             table.get("allowed-short-names", list(DEFAULT_ALLOWED_SHORT_NAMES)), path
         ),
+        post_write_feedback=parse_post_write_feedback(
+            table.get("post-write-feedback", False), path
+        ),
         directory=path.parent,
     )
 
@@ -244,6 +249,16 @@ def parse_short_names(value: Any, path: Path) -> tuple[str, ...]:
         )
 
     return tuple(value)
+
+
+def parse_post_write_feedback(value: Any, path: Path) -> bool:
+    """Validate `post-write-feedback`: a boolean, off by default."""
+    if not isinstance(value, bool):
+        raise ConfigError(
+            f"post-write-feedback in [tool.blusher] of {path} must be true or false"
+        )
+
+    return value
 
 
 def parse_overrides(value: Any, path: Path) -> tuple[Override, ...]:

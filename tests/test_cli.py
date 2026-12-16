@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 from pathlib import Path
 
 from blusher.cli import main
@@ -12,10 +13,15 @@ BAD_MODULE = "print(1)\n"
 
 
 class FakeStdin:
-    """A stdin the command can read as bytes, for the `--content` tests."""
+    """A stdin the command can read as bytes or text, for the content and hook tests."""
 
     def __init__(self, data: bytes) -> None:
+        self.data = data
         self.buffer = io.BytesIO(data)
+
+    def read(self) -> str:
+        """The text a JSON reader expects; invalid UTF-8 fails here, as it would in a real pipe."""
+        return self.data.decode("utf-8")
 
 
 def run_content(monkeypatch, data: bytes, *arguments: str) -> int:
@@ -225,3 +231,65 @@ def test_the_dataframe_rule_is_enabled_by_config(tmp_path: Path, capsys) -> None
 
     assert main(["check", str(tmp_path)]) == 1
     assert "[names:dataframe-name]" in capsys.readouterr().out
+
+
+def test_write_feedback_exits_two_with_the_findings_on_stderr(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    write_project(
+        tmp_path,
+        {"module.py": "print(1)\n"},
+        config='[tool.blusher]\npost-write-feedback = true\n',
+    )
+    monkeypatch.setattr(
+        "sys.stdin",
+        FakeStdin(
+            json.dumps(
+                {
+                    "hook_event_name": "PostToolUse",
+                    "cwd": str(tmp_path),
+                    "session_id": "s1",
+                    "tool_name": "Write",
+                    "tool_input": {"file_path": str(tmp_path / "module.py")},
+                }
+            ).encode()
+        ),
+    )
+
+    assert main(["hook", "--mark"]) == 2
+
+    captured = capsys.readouterr()
+
+    assert "module.py:1:1: [style:module-docstring]" in captured.err
+    assert captured.out == ""
+
+
+def test_a_clean_write_exits_zero_and_prints_nothing(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    write_project(
+        tmp_path,
+        {"module.py": CLEAN_MODULE},
+        config='[tool.blusher]\npost-write-feedback = true\n',
+    )
+    monkeypatch.setattr(
+        "sys.stdin",
+        FakeStdin(
+            json.dumps(
+                {
+                    "hook_event_name": "PostToolUse",
+                    "cwd": str(tmp_path),
+                    "session_id": "s1",
+                    "tool_name": "Write",
+                    "tool_input": {"file_path": str(tmp_path / "module.py")},
+                }
+            ).encode()
+        ),
+    )
+
+    assert main(["hook", "--mark"]) == 0
+
+    captured = capsys.readouterr()
+
+    assert captured.err == ""
+    assert captured.out == ""

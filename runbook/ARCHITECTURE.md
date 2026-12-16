@@ -79,9 +79,11 @@ rewrite cannot quietly change what an override means.
 ## The Stop Hook
 
 Two events feed it. `PostToolUse` runs `blusher hook --mark`: it records the Python file the write
-touched in the session's state file. `Stop` reads that list and checks those files, or the whole
-repository when the project sets `hook-scope = "repository"`. A session that wrote nothing checks
-nothing, so a legacy repository is not blocked on findings that predate the session.
+touched in the session's state file, and when the project sets `post-write-feedback = true` it also
+checks that one file and exits 2 with the findings on stderr, which both hosts hand to the model in the
+same turn. `Stop` reads the marked list and checks those files, or the whole repository when the project
+sets `hook-scope = "repository"`. A session that wrote nothing checks nothing, so a legacy repository is
+not blocked on findings that predate the session.
 
 The root is the folder whose `pyproject.toml` carries the table; the event's `cwd` only starts the
 search, so a stop from a subdirectory is the same session as one from the repository root. `exclude`
@@ -142,9 +144,9 @@ implementation of resolution. `line-length`, `exclude`, `checks`, `overrides`, `
 `extra-rules`, `dataframe-factories` and `allowed-short-names` are the keys; anything else is an error,
 and so is a value of the wrong type. `hook-scope` is `"changed"` (the files the session wrote) or
 `"repository"` (the whole tree at every stop). `extra-rules` names rules that are off by default
-(`dataframe-name` today), `dataframe-factories` replaces the call names that rule matches, and
+(`dataframe-name` today), `dataframe-factories` replaces the call names that rule matches,
 `allowed-short-names` replaces the one-letter allowlist that `abbreviation` uses (an empty list allows
-none).
+none), and `post-write-feedback` turns the per-write check on.
 
 `[[tool.blusher.overrides]]` entries are validated at load time: a `path` glob, a non-empty `ignore`
 list of known rule ids, and no other key. An unknown id stops the run, because a rule switched off by a
