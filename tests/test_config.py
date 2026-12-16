@@ -230,3 +230,21 @@ def test_a_short_name_must_be_one_character(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="allowed-short-names"):
         load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_write_feedback_is_off_by_default(tmp_path: Path) -> None:
+    assert load_config(write_project(tmp_path, {})).post_write_feedback is False
+
+
+def test_write_feedback_is_parsed(tmp_path: Path) -> None:
+    config = "[tool.blusher]\npost-write-feedback = true\n"
+    loaded = load_config(write_project(tmp_path, {}, config=config))
+
+    assert loaded.post_write_feedback is True
+
+
+def test_write_feedback_must_be_a_boolean(tmp_path: Path) -> None:
+    config = '[tool.blusher]\npost-write-feedback = "yes"\n'
+
+    with pytest.raises(ConfigError, match="post-write-feedback"):
+        load_config(write_project(tmp_path, {}, config=config))

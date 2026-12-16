@@ -110,17 +110,17 @@ def clear_state(root: Path, session_id: str) -> None:
         return
 
 
-def mark_event(root: Path, event: dict[str, Any], session_id: str) -> None:
-    """Record the Python file a write tool touched, for the Stop hook to check."""
+def written_file(root: Path, event: dict[str, Any]) -> Path | None:
+    """The Python file a write event touched, when it sits under the root."""
     tool_name = str(event.get("tool_name") or "").lower()
 
     if tool_name not in WRITE_TOOL_NAMES:
-        return
+        return None
 
     file_path_text = (event.get("tool_input") or {}).get("file_path")
 
     if not file_path_text:
-        return
+        return None
 
     file_path = Path(str(file_path_text))
 
@@ -128,14 +128,29 @@ def mark_event(root: Path, event: dict[str, Any], session_id: str) -> None:
         file_path = Path(str(event.get("cwd") or root)) / file_path
 
     try:
-        relative_path = file_path.resolve().relative_to(root).as_posix()
+        resolved = file_path.resolve()
+        resolved.relative_to(root)
 
     except (OSError, ValueError):
-        return
+        return None
 
-    if not relative_path.endswith(".py"):
-        return
+    if resolved.suffix != ".py" or not resolved.is_file():
+        return None
 
+    return resolved
+
+
+def mark_event(root: Path, event: dict[str, Any], session_id: str) -> None:
+    """Record the Python file a write tool touched, for the Stop hook to check."""
+    file_path = written_file(root, event)
+
+    if file_path is not None:
+        mark_path(root, file_path, session_id)
+
+
+def mark_path(root: Path, file_path: Path, session_id: str) -> None:
+    """Record one resolved path in this session's changed list."""
+    relative_path = file_path.relative_to(root).as_posix()
     state = read_state(root, session_id)
     changed = [str(item) for item in state.get("changed") or []]
 
@@ -144,6 +159,33 @@ def mark_event(root: Path, event: dict[str, Any], session_id: str) -> None:
 
     state["changed"] = changed
     write_state(root, session_id, state)
+
+
+def feedback_report(root: Path, file_path: Path, config: object) -> str | None:
+    """What the write hook prints for the file it just wrote, or None when it is clean."""
+    sources = load_sources(root, [file_path], config)
+    findings: list[Finding] = []
+
+    for name in config.checks:
+        findings.extend(CHECKS[name](sources, config))
+
+    findings = sorted_findings(findings)
+
+    if not findings:
+        return None
+
+    shown = findings[:MAXIMUM_FINDINGS_SHOWN]
+    hidden = len(findings) - len(shown)
+    relative_path = file_path.relative_to(root).as_posix()
+    lines = [f"Blusher found {len(findings)} issue(s) in {relative_path}:", ""]
+    lines.extend(finding.render() for finding in shown)
+
+    if hidden > 0:
+        lines.append(f"... and {hidden} more")
+
+    lines += ["", "Fix them before continuing; the Stop hook checks the file again."]
+
+    return "\n".join(lines)
 
 
 def marked_files(root: Path, session_id: str) -> list[Path]:
@@ -259,7 +301,22 @@ def run_hook(mark: bool = False) -> dict[str, Any] | None:
     root = (config.directory or start).resolve()
 
     if mark:
-        mark_event(root, event, session_id)
+        file_path = written_file(root, event)
+
+        if file_path is None:
+            return None
+
+        mark_path(root, file_path, session_id)
+
+        excluded = tuple(getattr(config, "exclude", ()))
+
+        if getattr(config, "post_write_feedback", False) and not is_excluded(
+            as_display_path(root, file_path), excluded
+        ):
+            feedback = feedback_report(root, file_path, config)
+
+            if feedback is not None:
+                return {"feedback": feedback}
 
         return None
 

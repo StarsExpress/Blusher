@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.4.0-blue)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
@@ -74,7 +74,7 @@ load.py:21:1: [style:constants-above-functions] move the constant above the func
 **As Python package** — this carries the checks the plugin calls, pinned to a tag:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.4.0"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.5.0"
 ```
 
 > [!IMPORTANT]
@@ -82,7 +82,7 @@ pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.4.0"
 > so in a `systemMessage` and exits 0 instead of blocking, because a missing installation is not a
 > finding.
 
-To try the package without choosing a version, leave the `@v0.4.0` off; pip then installs the tip of
+To try the package without choosing a version, leave the `@v0.5.0` off; pip then installs the tip of
 the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
 installed direct reference as satisfied:
 
@@ -160,6 +160,7 @@ checks = ["format", "style", "names"]
 | `extra-rules` | `[]` | Opt-in rules to run: `dataframe-name` |
 | `dataframe-factories` | the readers and constructors | Call names whose result is a DataFrame |
 | `allowed-short-names` | `i j k x y z` | One-letter names `abbreviation` lets through; `[]` allows none |
+| `post-write-feedback` | `false` | Check the file a write just touched and hand the findings back in the same turn |
 
 An unknown key, an unknown check name, a value of the wrong type or broken TOML is an error, not a
 silent default.
@@ -254,6 +255,19 @@ All three read Python files only. A file that cannot be read or parsed is report
 Two hooks: a `PostToolUse` hook marks the Python file a write touched, and the `Stop` hook checks the
 files the session wrote. A legacy repository is therefore not blocked on findings that were there
 before anyone touched it.
+
+A project that wants to hear about a finding at the moment of write, not at the end of turn, sets:
+
+```toml
+[tool.blusher]
+post-write-feedback = true
+```
+
+The write hook then checks that one file and, if it has findings, prints them on stderr and exits 2.
+Both hosts turn that into feedback the model sees in the same turn; a clean write prints nothing. It
+honors `exclude`, the overrides and `checks`, and the file is still marked for the Stop hook, which
+blocks if the finding is still there later. The key is off by default, so an existing install behaves
+as before.
 
 The Stop hook blocks **once per distinct set of findings**, then only warns while the same set is still
 there, and stops blocking after five blocks without a clean stop. The cap is the backstop for an agent

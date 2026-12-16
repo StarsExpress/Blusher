@@ -12,9 +12,10 @@ that has not landed yet.
 Exit codes: 0 = clean, 1 = findings, 2 = the checks could not run (no such path, no Python files, a bad
 table, unusable stdin). Code 2 means "did not run", never "clean".
 
-`hook` is what the Stop hooks call, both Claude Code's and the DSH bundle's: it reads the event on
-stdin, runs the configured checks in the session's folder, and prints its decision as JSON. It always
-exits 0, because a hook that exits non-zero reports itself as broken, not as a finding.
+`hook` is what both hosts call. `hook --mark` records a written file and, when the project opted into
+per-write feedback, exits 2 with the findings on stderr so the host hands them back to the model in the
+same turn. A plain `hook` is the Stop decision as JSON and always exits 0, because a Stop hook that
+exits non-zero reports itself as broken, not as a finding.
 """
 
 from __future__ import annotations
@@ -236,11 +237,18 @@ def command_content(options: argparse.Namespace, selected: tuple[str, ...]) -> i
 
 
 def command_hook(mark: bool) -> int:
-    """Run the hook and print its decision, if it has one; always returns 0."""
+    """Run the hook: the Stop decision is JSON on stdout, write feedback is stderr and exit 2."""
     payload = run_hook(mark=mark)
 
-    if payload is not None:
-        print(json.dumps(payload))
+    if payload is None:
+        return 0
+
+    if "feedback" in payload:
+        print(payload["feedback"], file=sys.stderr)
+
+        return 2
+
+    print(json.dumps(payload))
 
     return 0
 
