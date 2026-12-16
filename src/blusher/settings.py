@@ -23,6 +23,7 @@ RULE_IDS = {
         "docstring-period",
         "constants-above-functions",
         "statement-wall",
+        "blank-after-nested",
     ),
     "names": (
         "snake-case",

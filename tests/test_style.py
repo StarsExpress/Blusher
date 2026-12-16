@@ -8,6 +8,13 @@ from blusher.sources import Source
 from helpers import CLEAN_MODULE
 
 
+def style_rules(text: str) -> list[str]:
+    """The rule ids the style check reports for one source's text."""
+    findings = style_check.run([Source("module.py", text)])
+
+    return [finding.rule for finding in findings]
+
+
 def style_findings(text: str, line_length: int = 100) -> list[str]:
     """The messages the style check reports for one source's text."""
     findings = style_check.run(
@@ -109,3 +116,64 @@ def test_an_ignored_rule_is_dropped() -> None:
     )
 
     assert style_check.run([source]) == []
+
+
+BLANK_AFTER_NESTED = (
+    '"""A module."""\n\n\ndef run(first: bool, second: bool) -> None:\n'
+    '    """Run."""\n    if first:\n        return\n'
+)
+
+
+def test_a_nested_block_must_be_followed_by_a_blank_line() -> None:
+    snippet = BLANK_AFTER_NESTED + "    if second:\n        return\n"
+
+    assert "blank-after-nested" in style_rules(snippet)
+
+
+def test_a_blank_line_after_the_nested_block_is_clean() -> None:
+    snippet = BLANK_AFTER_NESTED + "\n    if second:\n        return\n"
+
+    assert "blank-after-nested" not in style_rules(snippet)
+
+
+def test_a_simple_statement_after_a_nested_block_is_flagged_too() -> None:
+    snippet = (
+        '"""A module."""\n\n\ndef run(first: bool) -> int:\n    """Run."""\n'
+        "    if first:\n        return 1\n    value = 2\n\n    return value\n"
+    )
+
+    assert "blank-after-nested" in style_rules(snippet)
+
+
+def test_a_module_level_block_is_not_nested() -> None:
+    snippet = (
+        '"""A module."""\n\nif True:\n    VALUE = 1\n'
+        "if False:\n    VALUE = 2\n"
+    )
+
+    assert "blank-after-nested" not in style_rules(snippet)
+
+
+def test_a_comment_is_not_the_blank_line() -> None:
+    snippet = (
+        '"""A module."""\n\n\ndef run(first: bool) -> int:\n    """Run."""\n'
+        "    if first:\n        return 1\n    # note.\n    return 2\n"
+    )
+
+    assert "blank-after-nested" in style_rules(snippet)
+
+
+def test_a_nested_definition_after_another_is_flagged() -> None:
+    snippet = (
+        '"""A module."""\n\n\ndef outer() -> None:\n    """Outer."""\n\n'
+        '    def inner() -> None:\n        """Inner."""\n'
+        '    def second() -> None:\n        """Second."""\n'
+    )
+
+    assert "blank-after-nested" in style_rules(snippet)
+
+
+def test_a_nested_block_at_the_end_of_its_block_is_clean() -> None:
+    snippet = BLANK_AFTER_NESTED
+
+    assert "blank-after-nested" not in style_rules(snippet)

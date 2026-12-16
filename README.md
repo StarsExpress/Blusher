@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.5.0-blue)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-0.6.0-blue)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
@@ -13,7 +13,7 @@ and it runs beside whatever else that project uses without knowing about it.
 > [!NOTE]
 > **Blusher VS. Ruff & Black**
 >
-> These five rules have no equivalent in either Ruff or Black — a formatter can't express them, and no
+> These six rules have no equivalent in either Ruff or Black — a formatter can't express them, and no
 > Ruff rule states them:
 >
 > | Rule | What it asks |
@@ -23,6 +23,7 @@ and it runs beside whatever else that project uses without knowing about it.
 > | `constants-above-functions` | A module constant above the first function or class (a constant that uses one of them is exempt) |
 > | `abbreviation` | `cfg`, `tmp`, `msg` … spelled out, and one-letter names outside `i j k x y z` |
 > | `comment-period` | A comment block ends in `.`, `?` or `!` |
+> | `blank-after-nested` | A blank line after a nested block ends, before the next statement |
 >
 > On the example below, `ruff format` and Black change nothing, and `ruff check --select ALL
 > --preview` reports only its own copyright-header demand; Blusher reports five findings.
@@ -74,7 +75,7 @@ load.py:21:1: [style:constants-above-functions] move the constant above the func
 **As Python package** — this carries the checks the plugin calls, pinned to a tag:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.5.0"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.6.0"
 ```
 
 > [!IMPORTANT]
@@ -82,7 +83,7 @@ pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.5.0"
 > so in a `systemMessage` and exits 0 instead of blocking, because a missing installation is not a
 > finding.
 
-To try the package without choosing a version, leave the `@v0.5.0` off; pip then installs the tip of
+To try the package without choosing a version, leave the `@v0.6.0` off; pip then installs the tip of
 the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
 installed direct reference as satisfied:
 
@@ -188,7 +189,7 @@ A finding names its check and its rule, `[style:type-hints]`, and an override na
 | Check | Rule ids |
 |---|---|
 | `format` | `trailing-whitespace`, `tab-indentation`, `crlf-line-ending`, `blank-line-run`, `final-newline` |
-| `style` | `module-docstring`, `type-hints`, `blank-before-branch`, `line-length`, `comment-period`, `docstring-period`, `constants-above-functions`, `statement-wall` |
+| `style` | `module-docstring`, `type-hints`, `blank-before-branch`, `line-length`, `comment-period`, `docstring-period`, `constants-above-functions`, `statement-wall`, `blank-after-nested` |
 | `names` | `snake-case`, `cap-words`, `abbreviation`, `builtin-shadow`, `dataframe-name` (opt-in) |
 
 A file that cannot be read or parsed reports `unreadable` or `syntax`; an override may ignore those too.
@@ -213,6 +214,7 @@ The box at the top lists the rules Ruff and Black don't cover.
 - the configured line length
 - a comment block and every docstring paragraph end in `.`, `?` or `!`
 - module constants above the first function or class (a constant that uses one of them is exempt)
+- a blank line after a nested block ends, before the next statement
 - at most six statements in a row without a blank line
 
 `names`:
@@ -256,7 +258,8 @@ Two hooks: a `PostToolUse` hook marks the Python file a write touched, and the `
 files the session wrote. A legacy repository is therefore not blocked on findings that were there
 before anyone touched it.
 
-A project that wants to hear about a finding at the moment of write, not at the end of turn, sets:
+A project that wants to hear about a finding at the moment of the write, not at the end of the turn,
+sets:
 
 ```toml
 [tool.blusher]

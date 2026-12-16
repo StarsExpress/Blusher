@@ -36,6 +36,20 @@ CAP_WORDS_PATTERN = re.compile(r"^_*[A-Z][A-Za-z0-9]*$")
 COMMENT_DIRECTIVE_PATTERN = re.compile(
     r"^(noqa|fmt:|type:|pragma|pylint|isort|ruff|mypy|pyright|!|-\*-)"
 )
+# Statements with a body; one of these ending right before the next statement is the nesting case.
+COMPOUND_NODES = (
+    ast.If,
+    ast.For,
+    ast.AsyncFor,
+    ast.While,
+    ast.With,
+    ast.AsyncWith,
+    ast.Try,
+    ast.Match,
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.ClassDef,
+)
 
 
 class ParsedSource:
@@ -119,6 +133,7 @@ def source_findings(source: Source, line_length: int) -> list[Finding]:
     findings.extend(docstring_periods(parsed))
     findings.extend(constants_above_functions(parsed))
     findings.extend(statement_walls(parsed))
+    findings.extend(blank_after_nested(parsed))
 
     return findings
 
@@ -511,5 +526,64 @@ def statement_walls(source: ParsedSource) -> list[Finding]:
                         "row; put a blank line between steps",
                     )
                 )
+
+    return findings
+
+
+def block_lists(tree: ast.Module) -> list[list[ast.stmt]]:
+    """Every block that belongs to a compound statement, which is what "nested" means here."""
+    blocks: list[list[ast.stmt]] = []
+
+    for node in ast.walk(tree):
+        if not isinstance(node, COMPOUND_NODES):
+            continue
+
+        for attribute in ("body", "orelse", "finalbody"):
+            value = getattr(node, attribute, None)
+
+            if isinstance(value, list) and value and isinstance(value[0], ast.stmt):
+                blocks.append(value)
+
+        for handler in getattr(node, "handlers", []) or []:
+            blocks.append(handler.body)
+
+        for case in getattr(node, "cases", []) or []:
+            blocks.append(case.body)
+
+    return blocks
+
+
+def statement_start_line(statement: ast.stmt) -> int:
+    """The first line the statement occupies, counting decorators as part of it."""
+    decorators = getattr(statement, "decorator_list", [])
+
+    if decorators:
+        return min(decorator.lineno for decorator in decorators)
+
+    return statement.lineno
+
+
+def blank_after_nested(source: ParsedSource) -> list[Finding]:
+    """A nested block that ends must be followed by a blank line before the next statement."""
+    findings: list[Finding] = []
+
+    for block in block_lists(source.tree):
+        for previous, statement in zip(block, block[1:]):
+            if not isinstance(previous, COMPOUND_NODES):
+                continue
+
+            start = statement_start_line(statement)
+            gap = source.lines[previous.end_lineno : start - 1]
+
+            if any(not line.strip() for line in gap):
+                continue
+
+            findings.append(
+                source.finding(
+                    start,
+                    "blank-after-nested",
+                    "put a blank line after the nested block",
+                )
+            )
 
     return findings
