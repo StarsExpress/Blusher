@@ -43,3 +43,10 @@ agent_may_merge = "on_request"
 strategy = "merge"
 cadence = "before_pr"
 after_merge = "fast-forward"
+
+# A sentence ends with a period, wherever it is read: a commit subject, the landing message, and the
+# pull-request title. The other four keys judge a squash body, and this repository merges.
+[add_period]
+commit_subject = "require"
+merge_subject = "require"
+pr_title = "require"
