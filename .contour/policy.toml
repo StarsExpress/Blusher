@@ -42,7 +42,9 @@ agent_may_merge = "on_request"
 [sync]
 strategy = "merge"
 cadence = "before_pr"
-after_merge = "fast-forward"
+# A squash makes a fast-forward impossible, so the long-lived branch is reset to the trunk instead:
+# `git reset --hard origin/main` then `git push --force-with-lease origin dev`.
+after_merge = "reset"
 
 # A sentence ends with a period, wherever it is read: a commit subject, the landing message, and the
 # pull-request title. A squash lands the pull-request body as the commit body, so the bullets in that
