@@ -84,13 +84,52 @@ jobs:
           test -f commands/check.md
           python -m zipfile -l dist/*.whl | grep -q "blusher/cli.py"
 
+  # The version-control policy: the branch name, every commit in the range, and the pull-request
+  # message. Its own job because Contour needs 3.11+ and the test matrix starts at 3.10, and because
+  # the policy is read from the base commit: a branch cannot relax the rule it is judged by.
+  contour:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Contour
+        run: python -m pip install "contour @ git+https://github.com/StarsExpress/Contour@v0.5.0"
+
+      - name: The branch and every commit in the range
+        run: |
+          contour check --policy-ref "$BASE_SHA" --branch "$HEAD_REF"
+          contour check --policy-ref "$BASE_SHA" --commit "$BASE_SHA..$HEAD_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+
+      - name: The pull-request message
+        # The title and the body go through env: a pull-request title is attacker-controlled text.
+        run: |
+          printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > "$RUNNER_TEMP/pr.txt"
+          contour check --policy-ref "$BASE_SHA" --message "$RUNNER_TEMP/pr.txt" --as pr
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+
   # One stable check for branch protection, whatever the matrix size.
   ci:
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
-    needs: [full, package]
+    needs: [full, package, contour]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
         run: |
           test "${{ needs.full.result }}" = "success"
           test "${{ needs.package.result }}" = "success"
+          # `contour` runs only on a pull request; a manual dispatch has no range to judge.
+          test "${{ needs.contour.result }}" = "success" || test "${{ needs.contour.result }}" = "skipped"
