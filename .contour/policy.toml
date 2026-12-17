@@ -27,6 +27,8 @@ base = "default"
 # Conventional titles, free commits: Contour 0.6.0 separates the two, so a pull request says what kind
 # of change it is while an ordinary commit stays a sentence.
 title = "conventional"
+# The same rule for the title: `chore: …`, never `chore(tooling): …`.
+scope = "forbid"
 # Summary, Changes, Verification: a Blusher change is a style or naming rule, so there is no risk
 # section and nothing that needs a Caveats heading. Extra headings are still allowed.
 body_sections = ["summary", "changes", "verification"]
