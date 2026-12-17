@@ -100,7 +100,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install Contour
-        run: python -m pip install "contour @ git+https://github.com/StarsExpress/Contour@v0.5.0"
+        run: python -m pip install "contour @ git+https://github.com/StarsExpress/Contour@v0.6.0"
 
       - name: The branch and every commit in the range
         run: |
