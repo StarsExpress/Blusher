@@ -59,6 +59,21 @@ pnpm pack --pack-destination dist
 Then `plugin_manager` `install_bundle` the tarball in `dsh/dist/`. The bridge reads its hook config
 once at load, so reinstall the bundle after editing `dsh/hooks.json`.
 
+## Version Control
+
+```bash
+contour check                          # the policy file is valid
+contour check --current                # the branch and HEAD commit against it
+contour check --branch dev             # one branch name
+contour check --sync                   # a long-lived branch may fast-forward to main
+contour show                           # the policy with the defaults resolved
+```
+
+`.contour/policy.toml` is the authority; `.contour/FORMATS.md` holds the worked examples. The skill is
+installed globally, so a fresh session has it without anything vendored here. CI runs the same checks
+in its own `contour` job — its own because Contour needs Python 3.11+ and the test matrix starts at
+3.10. `--strict` is the tightening step: leave it off until the repository is clean.
+
 ## The Icon
 
 ```bash
