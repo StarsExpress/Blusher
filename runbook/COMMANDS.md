@@ -74,6 +74,19 @@ installed globally, so a fresh session has it without anything vendored here. CI
 in its own `contour` job — its own because Contour needs Python 3.11+ and the test matrix starts at
 3.10. `--strict` is the tightening step: leave it off until the repository is clean.
 
+A squash landing cannot be fast-forwarded, so `sync.after_merge = "reset"` and the catch-up is:
+
+```bash
+git fetch origin
+git switch dev
+git reset --hard origin/main
+git push --force-with-lease origin dev
+contour check --sync
+```
+
+Run it right after merging a pull request, before the next one. The commits it replaces are already in
+the squash commit; `git reflog` and the closed pull request still hold them.
+
 ## The Icon
 
 ```bash
