@@ -4,24 +4,26 @@ Worked examples of this repository's version-control shapes. `.contour/policy.to
 this page shows a person what the policy looks like when written out. The `contour` skill reads both,
 and this file wins over the examples that ship with the skill.
 
-## A landing message
+## A landing commit
 
-A merge commit is `Merged PR #<n> into <target>.`, then a body with one labelled section, `What:` —
-that is `merges.message_body_required`.
+A pull request lands as one squashed commit: the subject is the pull-request title and the body is the
+pull-request body. So the text a reviewer already read before pressing Merge is exactly what lands —
+there is no separate landing message to keep in sync.
 
 ```text
-Merged PR #12 into main.
+chore: adopted squash merges.
 
-What:
-- Added `blank-line-after-block` to the `style` check and its rule id.
-- Documented the override table in the README.
+### Summary
+A pull request now lands as one commit, so the trunk reads as a list of changes rather than a list of
+merges.
+
+### Changes
+- `merges.method = "squash"`.
+- `.contour/FORMATS.md` shows the squash body instead of a merge message.
+
+### Verification
+`contour check` — no violations.
 ```
-
-`What:` lists what the branch changed, so the merge commit reads on its own in `git log`. There is no
-`Why now:`: the branch history already carries the why, and a Blusher change carries no risk the commit
-does not state.
-
-Run `contour check --message <file> --as merge` to judge a draft before merging.
 
 ## A pull-request title
 
@@ -30,8 +32,8 @@ feat: exempted `visit_` methods from `names`.
 ```
 
 `prs.title = "conventional"`, so the type is one of `branch.types` and the summary is one sentence;
-`add_period.pr_title` supplies the period. The commit underneath is still free — `contour check` judges
-the title with `--as pr` and the message with `--as commit`, and the two do not have to agree.
+`add_period.pr_title` supplies the period. Because the landing is a squash, this title is also the
+subject the trunk will carry: the commits on `dev` stay free, but the one that lands does not.
 
 ## A pull request
 
