@@ -24,6 +24,7 @@ back here to pick the file for your task.
 | Add or change a test, or decide which test file to extend | [tests/INDEX.md](tests/INDEX.md), then the matching `TEST_*.md` |
 | Install, test, check style, pack or install the hooks | [COMMANDS.md](COMMANDS.md) |
 | Ask "why is this like that?" before changing it | [DECISIONS.md](DECISIONS.md) |
+| Write a commit message, name a branch, or open a pull request | `.contour/policy.toml` for the rules, `.contour/FORMATS.md` for the shape |
 | Do the next piece of decided work | one file in `next_steps/`, the one the owner names |
 | (never act on these) | `discussions/`: one file per open topic, context only |
 

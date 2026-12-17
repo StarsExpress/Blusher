@@ -1,0 +1,45 @@
+# Blusher's version-control policy.
+#
+# The authority for how a branch, a commit, a pull request and a merge are shaped here; the
+# `contour` skill is the procedure that reads it. The reasons are in runbook/DECISIONS.md, "Version
+# control". Written by hand: `contour init` also writes skill copies and AGENTS/CLAUDE blocks, and
+# this repository keeps its CLAUDE.md short and its skill installed globally.
+
+contour = 1
+
+[branch]
+default = "main"
+side = "long-lived"
+long_lived = ["dev"]
+naming = "{type}/{slug}"
+
+[commits]
+# Free, not conventional: `feat: …` and a plain sentence are both legal, and only the subject
+# length is judged. Flipping this to "conventional" is the documented tightening step.
+format = "free"
+subject_max = 72
+# Load-bearing: the default demands `Why:` and `Verification:` sections, and our bodies are bullets.
+body_required = []
+allow_direct_to_default = false
+
+[prs]
+base = "default"
+title = "free"
+# Summary, Changes, Verification: a Blusher change is a style or naming rule, so there is no risk
+# section and nothing that needs a Caveats heading. Extra headings are still allowed.
+body_sections = ["summary", "changes", "verification"]
+
+[merges]
+method = "merge"
+where = "github"
+message_subject = "Merged PR #{pr_number} into {target}."
+# `what` only: the branch history already carries the why, and this change carries no risk the
+# commit's own message does not state.
+message_body_required = ["what"]
+# An agent merges only the pull request the owner names and explicitly asks for.
+agent_may_merge = "on_request"
+
+[sync]
+strategy = "merge"
+cadence = "before_pr"
+after_merge = "fast-forward"
