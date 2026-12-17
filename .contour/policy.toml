@@ -45,10 +45,10 @@ cadence = "before_pr"
 after_merge = "fast-forward"
 
 # A sentence ends with a period, wherever it is read: a commit subject, the landing message, and the
-# pull-request title. The `pr_*` keys now judge this repository's pull-request body, because a squash
-# lands that body as the commit body; they stay at `allow` until a shape for prose and bullets is
-# decided.
+# pull-request title. A squash lands the pull-request body as the commit body, so the bullets in that
+# body are read too; prose paragraphs and quotes would be as well, and stay `allow` for now.
 [add_period]
 commit_subject = "require"
 merge_subject = "require"
 pr_title = "require"
+pr_bullet = "require"
