@@ -23,6 +23,16 @@ does not state.
 
 Run `contour check --message <file> --as merge` to judge a draft before merging.
 
+## A pull-request title
+
+```text
+feat: exempted `visit_` methods from `names`.
+```
+
+`prs.title = "conventional"`, so the type is one of `branch.types` and the summary is one sentence;
+`add_period.pr_title` supplies the period. The commit underneath is still free — `contour check` judges
+the title with `--as pr` and the message with `--as commit`, and the two do not have to agree.
+
 ## A pull request
 
 The three headings are `prs.body_sections`, in that order. Extra headings are allowed; the three must
