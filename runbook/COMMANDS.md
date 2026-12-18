@@ -64,6 +64,7 @@ once at load, so reinstall the bundle after editing `dsh/hooks.json`.
 ```bash
 contour check                          # the policy file is valid
 contour check --current                # the branch and HEAD commit against it
+contour check --new                    # the commits this branch has and main lacks
 contour check --branch dev             # one branch name
 contour check --sync                   # a long-lived branch may fast-forward to main
 contour show                           # the policy with the defaults resolved
@@ -89,12 +90,9 @@ the squash commit; `git reflog` and the closed pull request still hold them.
 
 ## The Icon
 
-```bash
-python3 -m tools.make_plugin_icon            # .claude-plugin/icon.png at 1024 px
-python3 -m tools.make_plugin_icon --size 512
-```
-
-The plugin directory accepts a square PNG from 512 to 2048 pixels, under 2 MB.
+`.claude-plugin/icon.png` is the Blusher palette mark, committed as-is: a square PNG from 512 to 2048
+pixels, under 2 MB, on a transparent background. `tests/test_plugin_packaging.py` enforces those
+limits, because the plugin directory rejects the file otherwise.
 
 ## The Wheel
 
