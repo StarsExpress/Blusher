@@ -9,9 +9,13 @@
 [![AGENTS.md](https://img.shields.io/badge/AGENTS.md-friendly-2EA043?labelColor=1F2328&style=plastic)](https://agents.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/StarsExpress/Blusher/ci.yml?branch=main&style=plastic)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB&style=plastic)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.6.1-blue&style=plastic)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue&style=plastic)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
+
+> **Verified with:** Claude Code 2.1.352 and DeepSeek Harness 0.2.2-rc.5, on 2026-12-18, in real
+> sessions outside this checkout. Running beside a second Stop gate is simulation-only; see
+> [Known limits](#known-limits).
 
 Blusher is a standalone product: it imports no other checker, shares no engine with one, and reads no
 other tool's policy file. A project's appearance — formatting, style and naming — is its whole concern,
@@ -82,7 +86,7 @@ load.py:21:1: [style:constants-above-functions] move the constant above the func
 **As Python package** — this carries the checks the plugin calls, pinned to a tag:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.6.1"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v1.0.0"
 ```
 
 > [!IMPORTANT]
@@ -90,7 +94,7 @@ pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.6.1"
 > so in a `systemMessage` and exits 0 instead of blocking, because a missing installation is not a
 > finding.
 
-To try the package without choosing a version, leave the `@v0.6.1` off; pip then installs the tip of
+To try the package without choosing a version, leave the `@v1.0.0` off; pip then installs the tip of
 the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
 installed direct reference as satisfied:
 
