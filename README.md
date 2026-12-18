@@ -270,6 +270,8 @@ A checker that says what it misses is trusted more than one that only lists what
   `blusher check .` in CI is what covers the tree.
 - The hook checks whole marked files, not only the lines the agent changed.
 - Python files only, and no Windows run has been recorded.
+- Running next to another Stop gate (Primer, for one) is covered by simulated events only; a real
+  run with both gates failing in the same turn has not been recorded.
 
 ## Stability
 
