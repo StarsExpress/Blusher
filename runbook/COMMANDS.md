@@ -64,6 +64,7 @@ once at load, so reinstall the bundle after editing `dsh/hooks.json`.
 ```bash
 contour check                          # the policy file is valid
 contour check --current                # the branch and HEAD commit against it
+contour check --new                    # the commits this branch has and main lacks
 contour check --branch dev             # one branch name
 contour check --sync                   # a long-lived branch may fast-forward to main
 contour show                           # the policy with the defaults resolved
