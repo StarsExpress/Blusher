@@ -90,12 +90,9 @@ the squash commit; `git reflog` and the closed pull request still hold them.
 
 ## The Icon
 
-```bash
-python3 -m tools.make_plugin_icon            # .claude-plugin/icon.png at 1024 px
-python3 -m tools.make_plugin_icon --size 512
-```
-
-The plugin directory accepts a square PNG from 512 to 2048 pixels, under 2 MB.
+`.claude-plugin/icon.png` is the Blusher palette mark, committed as-is: a square PNG from 512 to 2048
+pixels, under 2 MB, on a transparent background. `tests/test_plugin_packaging.py` enforces those
+limits, because the plugin directory rejects the file otherwise.
 
 ## The Wheel
 
