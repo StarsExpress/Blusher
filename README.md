@@ -4,6 +4,9 @@
 
 # 🔮Blusher: Code Style/Format/Names Regulator
 
+[![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-plugin-5364F0?logo=deepseek&logoColor=white&labelColor=1F2328)](#deepseek-harness)
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white&labelColor=1F2328)](#claude-code)
+[![AGENTS.md](https://img.shields.io/badge/AGENTS.md-friendly-2EA043?labelColor=1F2328)](https://agents.md)
 [![CI](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB)](https://www.python.org)
 [![Version](https://img.shields.io/badge/version-0.6.0-blue)](https://github.com/StarsExpress/Blusher/releases)
