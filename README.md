@@ -259,6 +259,34 @@ most projects do not use pandas, and it matches the call's name rather than impo
 
 All three read Python files only. A file that cannot be read or parsed is reported, never skipped.
 
+## Known limits
+
+A checker that says what it misses is trusted more than one that only lists what it does.
+
+- `dataframe-name` matches call names only: an aliased import (`from pandas import read_csv as load`)
+  is missed, and `merge`/`concat` also match unrelated calls such as `heapq.merge`.
+- Tuple unpacking is not checked by `dataframe-name`.
+- The hook only sees files written through the write tools; a shell redirect is not marked, and
+  `blusher check .` in CI is what covers the tree.
+- The hook checks whole marked files, not only the lines the agent changed.
+- Python files only, and no Windows run has been recorded.
+
+## Stability
+
+From 1.0.0 on, this table says what a minor version may change. Anything in the left column needs a
+major version.
+
+| Stable (changing it is 2.0.0) | Free to change in a minor or patch |
+|---|---|
+| Rule ids (`style:statement-wall` …) and check names | Message wording |
+| `[tool.blusher]` keys and their meaning | New keys, and new rules that stay opt-in |
+| Exit codes 0 / 1 / 2, and 2 never meaning clean | The order findings render in within one line |
+| Hook protocol: Stop is JSON and exits 0; write feedback is stderr and exit 2 | Hook state file layout |
+| `hook-scope` and `post-write-feedback` semantics | Internal modules (`blusher.hook`, `blusher.checks`) |
+
+A rule added after 1.0.0 ships through `extra-rules` and is promoted to the default set in the next
+major, so an upgrade never starts reporting on code that was clean the day before.
+
 ## Hooks
 
 Two hooks: a `PostToolUse` hook marks the Python file a write touched, and the `Stop` hook checks the
