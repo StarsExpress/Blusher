@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="A rose-gold Blusher compact with four pans: Python, format, style and names." width="240">
+</p>
+
 # 🔮Blusher: Code Style/Format/Names Regulator
 
 [![CI](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)

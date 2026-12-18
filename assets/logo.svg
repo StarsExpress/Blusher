@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Blusher Four-Pan Palette Logo">
+  <defs>
+    
+    <linearGradient id="caseGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2CFC2" />
+      <stop offset="45%" stop-color="#D4A194" />
+      <stop offset="100%" stop-color="#A67066" />
+    </linearGradient>
+
+    
+    <linearGradient id="caseEdge" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#C99287" />
+      <stop offset="100%" stop-color="#7D4E48" />
+    </linearGradient>
+
+    
+    <linearGradient id="mirrorBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F4F6F9" />
+      <stop offset="52%" stop-color="#E2E6EC" />
+      <stop offset="100%" stop-color="#D1D6DF" />
+    </linearGradient>
+
+    
+    <linearGradient id="mirrorGlare" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    
+    <linearGradient id="claspGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7DED5" />
+      <stop offset="50%" stop-color="#D4A194" />
+      <stop offset="100%" stop-color="#9A645B" />
+    </linearGradient>
+
+    
+    <linearGradient id="panPython" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8CE78" />
+      <stop offset="100%" stop-color="#E5A254" />
+    </linearGradient>
+    <linearGradient id="panFormat" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59B78" />
+      <stop offset="100%" stop-color="#DC7356" />
+    </linearGradient>
+    <linearGradient id="panStyle" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EB8E9A" />
+      <stop offset="100%" stop-color="#C96173" />
+    </linearGradient>
+    <linearGradient id="panNames" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B9537F" />
+      <stop offset="100%" stop-color="#8A325A" />
+    </linearGradient>
+
+    
+    <clipPath id="mirrorClip">
+      <rect x="64" y="88" width="384" height="122" rx="14" />
+    </clipPath>
+  </defs>
+
+  
+  <g>
+    
+    <rect x="40" y="64" width="432" height="168" rx="28" fill="url(#caseGold)" stroke="#6B413C" stroke-width="5" />
+    <rect x="48" y="72" width="416" height="152" rx="22" fill="none" stroke="#FFF0EA" stroke-opacity="0.55" stroke-width="2.5" />
+    
+    <rect x="218" y="64" width="76" height="10" rx="5" fill="#B88278" stroke="#6B413C" stroke-width="2" />
+
+    
+    <g clip-path="url(#mirrorClip)">
+      <rect x="64" y="88" width="384" height="122" rx="14" fill="url(#mirrorBase)" />
+      
+      <polygon points="105,210 215,88 300,88 190,210" fill="url(#mirrorGlare)" />
+      <polygon points="222,210 332,88 352,88 242,210" fill="#FFFFFF" opacity="0.24" />
+
+      
+      <g fill="#B37D73">
+        
+        <path d="M168,136 C168,144 166,146 158,146 C166,146 168,148 168,156 C168,148 170,146 178,146 C170,146 168,144 168,136 Z" />
+        <path d="M181,152 C181,156 180,157 176,157 C180,157 181,158 181,162 C181,158 182,157 186,157 C182,157 181,156 181,152 Z" opacity="0.8" />
+
+        
+        <text x="256" y="160" text-anchor="middle" font-family="Georgia, &#39;Times New Roman&#39;, serif" font-size="40" font-weight="600" letter-spacing="1.5" fill="#AE766C">Blusher</text>
+
+        
+        <path d="M344,136 C344,144 342,146 334,146 C342,146 344,148 344,156 C344,148 346,146 354,146 C346,146 344,144 344,136 Z" />
+        <path d="M331,126 C331,130 330,131 326,131 C330,131 331,132 331,136 C331,132 332,131 336,131 C332,131 331,130 331,126 Z" opacity="0.8" />
+      </g>
+    </g>
+    
+    <rect x="64" y="88" width="384" height="122" rx="14" fill="none" stroke="#8E5E57" stroke-width="3" />
+  </g>
+
+  
+  <rect x="86" y="232" width="340" height="18" rx="6" fill="url(#caseEdge)" stroke="#6B413C" stroke-width="3" />
+  <rect x="116" y="234" width="280" height="10" rx="5" fill="#E8C2B5" opacity="0.5" />
+
+  
+  <g>
+    
+    <rect x="40" y="248" width="432" height="196" rx="30" fill="url(#caseGold)" stroke="#6B413C" stroke-width="5" />
+    <rect x="48" y="256" width="416" height="180" rx="24" fill="none" stroke="#FFF0EA" stroke-opacity="0.5" stroke-width="2.5" />
+
+    
+    <g>
+      <rect x="62" y="274" width="90" height="114" rx="10" fill="url(#panPython)" stroke="#6B413C" stroke-width="2.5" />
+      <rect x="65" y="277" width="84" height="108" rx="8" fill="none" stroke="#FFF4D8" stroke-opacity="0.45" stroke-width="1.5" />
+      
+      <g transform="translate(83, 307) scale(0.44)">
+        
+        <g fill="#B37027" opacity="0.38" transform="translate(0, 4)">
+          <path d="M54 0 C26 0 28 12 28 12 L28 28 L55 28 L55 34 L16 34 C16 34 0 32 0 54 C0 76 14 75 14 75 L24 75 L24 62 C24 62 23 48 38 48 L64 48 C64 48 78 48 78 34 L78 14 C78 14 80 0 54 0 Z" />
+          <path d="M56 110 C84 110 82 98 82 98 L82 82 L55 82 L55 76 L94 76 C94 76 110 78 110 56 C110 34 96 35 96 35 L86 35 L86 48 C86 48 87 62 72 62 L46 62 C46 62 32 62 32 76 L32 96 C32 96 30 110 56 110 Z" />
+        </g>
+        
+        <path d="M54 0 C26 0 28 12 28 12 L28 28 L55 28 L55 34 L16 34 C16 34 0 32 0 54 C0 76 14 75 14 75 L24 75 L24 62 C24 62 23 48 38 48 L64 48 C64 48 78 48 78 34 L78 14 C78 14 80 0 54 0 Z M40 9 C43 9 46 12 46 15 C46 18 43 21 40 21 C37 21 34 18 34 15 C34 12 37 9 40 9 Z" fill="#FBE09F" />
+        <path d="M56 110 C84 110 82 98 82 98 L82 82 L55 82 L55 76 L94 76 C94 76 110 78 110 56 C110 34 96 35 96 35 L86 35 L86 48 C86 48 87 62 72 62 L46 62 C46 62 32 62 32 76 L32 96 C32 96 30 110 56 110 Z M70 101 C67 101 64 98 64 95 C64 92 67 89 70 89 C73 89 76 92 76 95 C76 98 73 101 70 101 Z" fill="#F4C76E" />
+      </g>
+    </g>
+
+    
+    <g>
+      <rect x="162" y="274" width="90" height="114" rx="10" fill="url(#panFormat)" stroke="#6B413C" stroke-width="2.5" />
+      <rect x="165" y="277" width="84" height="108" rx="8" fill="none" stroke="#FFE6DB" stroke-opacity="0.4" stroke-width="1.5" />
+      
+      <g fill="#A8472F" opacity="0.32" transform="translate(0, 3)">
+        <rect x="176" y="302" width="62" height="10" rx="5" />
+        <rect x="190" y="324" width="34" height="10" rx="5" />
+      </g>
+      
+      <g fill="#FBC1A9">
+        <rect x="176" y="302" width="62" height="10" rx="5" />
+        <rect x="190" y="324" width="34" height="10" rx="5" />
+      </g>
+    </g>
+
+    
+    <g>
+      <rect x="262" y="274" width="90" height="114" rx="10" fill="url(#panStyle)" stroke="#6B413C" stroke-width="2.5" />
+      <rect x="265" y="277" width="84" height="108" rx="8" fill="none" stroke="#FFE3E8" stroke-opacity="0.4" stroke-width="1.5" />
+      
+      <g fill="#8F3448" opacity="0.3" transform="translate(0, 3)">
+        <rect x="276" y="330" width="14" height="10" rx="5" />
+        <rect x="296" y="330" width="30" height="10" rx="5" />
+        <rect x="276" y="352" width="62" height="10" rx="5" />
+      </g>
+      
+      <g fill="#F7BAC3">
+        <rect x="276" y="330" width="14" height="10" rx="5" />
+        <rect x="296" y="330" width="30" height="10" rx="5" />
+        <rect x="276" y="352" width="62" height="10" rx="5" />
+      </g>
+    </g>
+
+    
+    <g>
+      <rect x="362" y="274" width="90" height="114" rx="10" fill="url(#panNames)" stroke="#6B413C" stroke-width="2.5" />
+      <rect x="365" y="277" width="84" height="108" rx="8" fill="none" stroke="#F4CCE0" stroke-opacity="0.35" stroke-width="1.5" />
+      
+      <g transform="translate(407, 326)">
+        
+        <g fill="#5E1D3B" opacity="0.38" transform="translate(0, 3)">
+          <circle cx="0" cy="-4" r="21" />
+          <path d="M-12,12 L-16,32 L-4,26 L0,32 L0,12 Z" />
+          <path d="M12,12 L16,32 L4,26 L0,32 L0,12 Z" />
+        </g>
+        
+        <path d="M-12,12 L-16,32 L-4,26 L0,32 L0,12 Z" fill="#C46A92" />
+        <path d="M12,12 L16,32 L4,26 L0,32 L0,12 Z" fill="#C46A92" />
+        
+        <circle cx="0" cy="-4" r="20" fill="#CE769D" stroke="#7A294E" stroke-width="2" />
+        <circle cx="0" cy="-4" r="14" fill="none" stroke="#7A294E" stroke-width="2" opacity="0.5" />
+        
+        <path d="M-7,-4 L-2,1 L8,-9" fill="none" stroke="#7A294E" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+    </g>
+
+    
+    <g fill="#59332F" font-family="system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" font-size="11.5" font-weight="600" letter-spacing="0.8" text-anchor="middle">
+      <text x="107" y="406">PYTHON</text>
+      <text x="207" y="406">FORMAT</text>
+      <text x="307" y="406">STYLE</text>
+      <text x="407" y="406">NAMES</text>
+    </g>
+
+    
+    <path d="M174,444 L194,419 Q202,412 214,412 L298,412 Q310,412 318,419 L338,444 Z" fill="url(#claspGrad)" stroke="#6B413C" stroke-width="3" />
+    <path d="M196,421 Q203,416 214,416 L298,416 Q309,416 316,421" fill="none" stroke="#FFF2ED" stroke-opacity="0.65" stroke-width="2" />
+  </g>
+</svg>
