@@ -9,7 +9,7 @@
 [![AGENTS.md](https://img.shields.io/badge/AGENTS.md-friendly-2EA043?labelColor=1F2328&style=plastic)](https://agents.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/StarsExpress/Blusher/ci.yml?branch=main&style=plastic)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB&style=plastic)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.6.0-blue&style=plastic)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-0.6.1-blue&style=plastic)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
@@ -82,7 +82,7 @@ load.py:21:1: [style:constants-above-functions] move the constant above the func
 **As Python package** — this carries the checks the plugin calls, pinned to a tag:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.6.0"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.6.1"
 ```
 
 > [!IMPORTANT]
@@ -90,7 +90,7 @@ pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v0.6.0"
 > so in a `systemMessage` and exits 0 instead of blocking, because a missing installation is not a
 > finding.
 
-To try the package without choosing a version, leave the `@v0.6.0` off; pip then installs the tip of
+To try the package without choosing a version, leave the `@v0.6.1` off; pip then installs the tip of
 the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
 installed direct reference as satisfied:
 
@@ -258,6 +258,34 @@ The factories are `DataFrame`, `concat`, `merge` and `read_csv`/`read_excel`/`re
 most projects do not use pandas, and it matches the call's name rather than importing pandas.
 
 All three read Python files only. A file that cannot be read or parsed is reported, never skipped.
+
+## Known limits
+
+A checker that says what it misses is trusted more than one that only lists what it does.
+
+- `dataframe-name` matches call names only: an aliased import (`from pandas import read_csv as load`)
+  is missed, and `merge`/`concat` also match unrelated calls such as `heapq.merge`.
+- Tuple unpacking is not checked by `dataframe-name`.
+- The hook only sees files written through the write tools; a shell redirect is not marked, and
+  `blusher check .` in CI is what covers the tree.
+- The hook checks whole marked files, not only the lines the agent changed.
+- Python files only, and no Windows run has been recorded.
+
+## Stability
+
+From 1.0.0 on, this table says what a minor version may change. Anything in the left column needs a
+major version.
+
+| Stable (changing it is 2.0.0) | Free to change in a minor or patch |
+|---|---|
+| Rule ids (`style:statement-wall` …) and check names | Message wording |
+| `[tool.blusher]` keys and their meaning | New keys, and new rules that stay opt-in |
+| Exit codes 0 / 1 / 2, and 2 never meaning clean | The order findings render in within one line |
+| Hook protocol: Stop is JSON and exits 0; write feedback is stderr and exit 2 | Hook state file layout |
+| `hook-scope` and `post-write-feedback` semantics | Internal modules (`blusher.hook`, `blusher.checks`) |
+
+A rule added after 1.0.0 ships through `extra-rules` and is promoted to the default set in the next
+major, so an upgrade never starts reporting on code that was clean the day before.
 
 ## Hooks
 
