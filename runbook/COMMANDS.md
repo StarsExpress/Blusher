@@ -63,7 +63,8 @@ A directory install links the package, and a linked package cannot see the bridg
 the working tree, pack it first and install the tarball:
 
 ```bash
-cd dsh && pnpm pack --pack-destination dist
+rm -f dsh/dist/blusher-dsh-plugin-blusher-*.tgz        # a stale tarball would match the glob too
+(cd dsh && pnpm pack --pack-destination dist)          # the subshell keeps the shell at the root
 dsh plugin --profile web add ./dsh/dist/blusher-dsh-plugin-blusher-*.tgz
 ```
 
