@@ -10,7 +10,7 @@ build/
 dist/
 .idea/
 
-# DSH bundle's local patch file and the tarballs packed from it.
+# Tarballs packed from the DSH bundle, for a local install; the patch itself is tracked now.
 dsh/dist/
 
 # Show two work-tracking folders publicly, but keep every file inside them local-only.
