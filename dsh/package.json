@@ -1,13 +1,18 @@
 {
-  "name": "@local/blusher-hooks",
-  "version": "1.0.0",
+  "name": "@blusher/dsh-plugin-blusher",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Runs Blusher's Stop hook during DeepSeek Harness sessions.",
+  "description": "Runs Blusher's hooks during DeepSeek Harness sessions.",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
   "files": [
-    "cordis.patch.yml",
-    "cordis.patch.example.yml",
+    "lib",
     "hooks.json",
+    "cordis.patch.yml",
     "README.md"
   ],
   "dsh": {
