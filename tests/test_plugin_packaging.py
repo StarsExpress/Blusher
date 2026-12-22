@@ -113,7 +113,14 @@ def test_the_dsh_bundle_ships_every_file_it_names() -> None:
     manifest = load(DSH / "package.json")
 
     for name in manifest["files"]:
-        if name == "cordis.patch.yml":
-            continue
+        assert (DSH / name).exists(), f"dsh/{name} is listed but missing"
 
-        assert (DSH / name).is_file(), f"dsh/{name} is listed but missing"
+
+def test_the_dsh_patch_can_be_installed_from_git() -> None:
+    """The bundle is installed from a tag, so its patch may not carry a path from this machine."""
+    manifest = load(DSH / "package.json")
+    patch = (DSH / "cordis.patch.yml").read_text(encoding="utf-8")
+
+    assert manifest["name"] in patch, "the patch must insert the package by its own name"
+    assert "/Users/" not in patch, "an absolute path would break a git install"
+    assert (DSH / "lib" / "index.js").is_file(), "the bundle entry point is missing"

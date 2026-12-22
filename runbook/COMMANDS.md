@@ -51,13 +51,21 @@ missing package is reported as a `systemMessage`, never as a block.
 ## The DSH Bundle
 
 ```bash
-cd dsh
-cp -n cordis.patch.example.yml cordis.patch.yml   # replace the two placeholders
-pnpm pack --pack-destination dist
+dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#v1.1.0&path:/dsh"
 ```
 
-Then `plugin_manager` `install_bundle` the tarball in `dsh/dist/`. The bridge reads its hook config
-once at load, so reinstall the bundle after editing `dsh/hooks.json`.
+The bundle's patch carries no path: `dsh/lib/index.js` resolves `hooks.json` from its own install
+location, so a pinned tag or commit is enough and nothing is written into the repository being worked
+on. The bridge reads its hook config once at load, so reinstall the bundle after editing
+`dsh/hooks.json`.
+
+A directory install links the package, and a linked package cannot see the bridge it depends on; to test
+the working tree, pack it first and install the tarball:
+
+```bash
+cd dsh && pnpm pack --pack-destination dist
+dsh plugin --profile web add ./dsh/dist/blusher-dsh-plugin-blusher-*.tgz
+```
 
 ## Version Control
 

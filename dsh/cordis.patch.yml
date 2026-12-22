@@ -1,0 +1,5 @@
+# The row a DSH profile needs for Blusher's hooks. Portable on purpose: no absolute path, because the
+# bundle resolves `hooks.json` from its own install location at load time.
+- insert:
+    - id: blusher-hooks
+      name: '@blusher/dsh-plugin-blusher'
