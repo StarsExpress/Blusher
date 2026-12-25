@@ -26,7 +26,7 @@ jobs:
       truncated: ${{ steps.collect.outputs.truncated }}
       diff_error: ${{ steps.collect.outputs.diff_error }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -61,21 +61,41 @@ jobs:
           : > facts.txt
           pairs=''
           if [ -f pr.raw ]; then
-            # Only a real `uses:` key counts: the word must start the value, after indentation or a dash,
-            # and the tag has to come from that same line.
+            # Only a real `uses:` key in a workflow or action file counts: a `uses:` in a Markdown
+            # example is text, not a pin. The tag has to come from that same line, and a flow-style
+            # step (`- { uses: … }`) and a quoted value are read too.
             pairs=$(awk '
+              /^diff --git / { workflow = ($0 ~ /\.ya?ml$/); next }
+              !workflow { next }
               /^\+/ && !/^\+\+\+/ {
                 line = substr($0, 2)
-                # The `uses:` line of a step, optionally after a dash. A YAML comment or another key
-                # matches, because the line has to start with indentation, not with `#` or a word.
-                if (!match(line, /^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*[^[:space:]]+/)) next
-                token = substr(line, 1, RLENGTH)
-                sub(/^.*uses:[[:space:]]*/, "", token)
-                rest = substr(line, RLENGTH + 1)
+                sub(/^[ \t]+/, "", line)
+                sub(/^-[ \t]+/, "", line)
+                if (index(line, "{") == 1) {
+                  # A flow mapping: `uses:` follows `{` or a comma, and the value ends at `,` or `}`.
+                  at = index(line, "uses:")
+                  if (at < 2 || substr(line, at - 1, 1) !~ /[ {,]/) next
+                  rest = substr(line, at + 5)
+                } else if (index(line, "uses:") == 1) {
+                  rest = substr(line, 6)
+                } else next
+                sub(/^[ \t]+/, "", rest)
+                quote = substr(rest, 1, 1)
+                if (quote == "\"" || quote == "\047") {
+                  rest = substr(rest, 2)
+                  at = index(rest, quote)
+                  if (at == 0) next
+                  token = substr(rest, 1, at - 1)
+                  rest = substr(rest, at + 1)
+                } else {
+                  if (!match(rest, /^[^ \t,}]+/)) next
+                  token = substr(rest, 1, RLENGTH)
+                  rest = substr(rest, RLENGTH + 1)
+                }
                 tag = ""
-                if (match(rest, /#[[:space:]]*[^[:space:]]+/)) {
+                if (match(rest, /#[ \t]*[^ \t]+/)) {
                   tag = substr(rest, RSTART, RLENGTH)
-                  sub(/^#[[:space:]]*/, "", tag)
+                  sub(/^#[ \t]*/, "", tag)
                 }
                 print token "\t" tag
               }
@@ -86,30 +106,47 @@ jobs:
           fi
           while IFS=$'\t' read -r pin comment; do
             [ -n "$pin" ] || continue
+            case "$pin" in
+              ./*)
+                printf 'local action: %s\n' "$pin" >> facts.txt
+                continue
+                ;;
+            esac
             ref=${pin%@*}
             sha=${pin##*@}
-            if ! printf '%s' "$ref" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' \
-              || ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            if [ "$ref" = "$pin" ] \
+              || ! grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$' <<< "$ref"; then
               printf 'not checked: %s, not a repository name\n' "$pin" >> facts.txt
+              continue
+            fi
+            if ! grep -Eq '^[0-9a-f]{40}$' <<< "$sha"; then
+              printf 'not pinned to a commit: %s\n' "$pin" >> facts.txt
               continue
             fi
             if [ -z "$comment" ]; then
               printf 'no tag named: %s@%s has no tag in its comment\n' "$ref" "${sha:0:7}" >> facts.txt
               continue
             fi
-            if ! tags=$(git ls-remote --tags "https://github.com/$ref" 2>/dev/null); then
+            # A subpath pin (`owner/repo/path@sha`) and a reusable workflow pin both name the repository
+            # in their first two segments.
+            owner=${ref%%/*}
+            remainder=${ref#*/}
+            repo="$owner/${remainder%%/*}"
+            if ! tags=$(git ls-remote --tags "https://github.com/$repo" 2>/dev/null); then
               printf 'not checked: %s, the tag list could not be fetched\n' "$ref" >> facts.txt
               continue
             fi
-            peeled=$(printf '%s\n' "$tags" | awk -v t="refs/tags/$comment^{}" '$2 == t {print $1; exit}')
-            plain=$(printf '%s\n' "$tags" | awk -v t="refs/tags/$comment" '$2 == t {print $1; exit}')
+            # No `exit`: the filter prints one line anyway, and an early exit under `pipefail` would
+            # turn a tag list past the pipe buffer into SIGPIPE and fail the step.
+            peeled=$(awk -v t="refs/tags/$comment^{}" '$2 == t && !seen {print $1; seen = 1}' <<< "$tags")
+            plain=$(awk -v t="refs/tags/$comment" '$2 == t && !seen {print $1; seen = 1}' <<< "$tags")
             target=${peeled:-$plain}
             if [ -z "$target" ]; then
               # The fetch worked and the tag is not in it: the comment names a tag that does not exist.
               printf 'mismatch: %s@%s, but the repository has no tag %s\n' \
                 "$ref" "${sha:0:7}" "$comment" >> facts.txt
             elif [ "$target" = "$sha" ]; then
-              if printf '%s' "$comment" | grep -Eq '^v[0-9]+$'; then
+              if grep -Eq '^v[0-9]+$' <<< "$comment"; then
                 printf 'verified: %s@%s is the commit of tag %s, which is a moving tag\n' \
                   "$ref" "${sha:0:7}" "$comment" >> facts.txt
               else
@@ -129,7 +166,7 @@ jobs:
         id: claude
         # The diff is the review's only input; an unreadable diff would spend tokens on an error message.
         if: steps.collect.outputs.diff_error != 'true'
-        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}

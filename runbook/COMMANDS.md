@@ -88,7 +88,9 @@ Every `contour check` run also prints one line on stderr naming the skill versio
 is a notice, not a finding: the exit code, `--strict` and `--json` are unchanged. The loaded skill
 carries its own `Contour skill version` line, compares the two and stops to ask before acting on a
 policy it might predate. Nothing is vendored here, so when it fires the plugin pin is the only thing to
-move.
+move: the `@contour/dsh-plugin-contour` entry in the DSH profile's `package.json`
+(`~/.dsh/profiles/<profile>/package.json`) for a DSH session, or the Contour entry in
+`~/.claude/plugins/installed_plugins.json` for a Claude Code one.
 
 A squash landing cannot be fast-forwarded, so `sync.after_merge = "reset"` and the catch-up is:
 
