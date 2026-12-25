@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tools.pin_check import added_lines, facts_for_diff, pin_of
+from tools.pin_check import added_lines, facts_for_diff, pins_of
 
 CHECKOUT = "11bd71901bbe5b1630ceea73d27597364c9af683"
 CLAUDE = "bbf0250c9672175517039bce8e01e0ec1dfc7b23"
@@ -334,6 +334,65 @@ def test_an_action_file_is_read(tmp_path: Path) -> None:
     )
 
     assert facts(tmp_path, diff) == [VERIFIED]
+def test_a_commented_out_step_is_not_a_pin(tmp_path: Path) -> None:
+    diff = workspace(tmp_path, ".github/workflows/ci.yml", "# - uses: actions/checkout@v4")
+
+    assert facts(tmp_path, diff) == ["no pinned actions in this diff"]
+
+
+def test_two_keys_on_one_line_are_both_read(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        f"      steps: [{{uses: actions/checkout@{CHECKOUT}}}, {{uses: evil/action@main}}] # v4.2.2",
+    )
+
+    assert facts(tmp_path, diff) == [
+        VERIFIED,
+        "not pinned to a commit: evil/action@main",
+    ]
+
+
+def test_an_apostrophe_does_not_hide_the_key(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        "      - { name: Bob's, uses: 'evil/action@main' }",
+    )
+
+    assert facts(tmp_path, diff) == ["not pinned to a commit: evil/action@main"]
+
+
+def test_a_value_line_edited_alone_is_read(tmp_path: Path) -> None:
+    path = ".github/workflows/ci.yml"
+    target = tmp_path / path
+    target.parent.mkdir(parents=True)
+    target.write_text(
+        f"      - uses:\n          actions/checkout@{CHECKOUT} # v4.2.2\n", encoding="utf-8"
+    )
+    diff = (
+        f"diff --git a/{path} b/{path}\n"
+        f"--- a/{path}\n"
+        f"+++ b/{path}\n"
+        "@@ -1,1 +1,2 @@\n"
+        "       - uses:\n"
+        f"+          actions/checkout@{CHECKOUT} # v4.2.2\n"
+    )
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_docker_tag_is_a_mutable_ref(tmp_path: Path) -> None:
+    diff = workspace(tmp_path, ".github/workflows/ci.yml", "      - uses: docker://alpine:3")
+
+    assert facts(tmp_path, diff) == ["not pinned to a commit: docker://alpine:3"]
+
+
+def test_a_docker_digest_is_not_checked(tmp_path: Path) -> None:
+    digest = "sha256:" + "0" * 64
+    diff = workspace(tmp_path, ".github/workflows/ci.yml", f"      - uses: docker://alpine@{digest}")
+
+    assert facts(tmp_path, diff) == [f"not checked: docker://alpine@{digest}, a Docker image digest"]
 
 def test_the_same_pin_on_two_lines_is_reported_once(tmp_path: Path) -> None:
     line = f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2"
@@ -343,5 +402,5 @@ def test_the_same_pin_on_two_lines_is_reported_once(tmp_path: Path) -> None:
 
 
 def test_a_line_that_sets_no_pin_is_none() -> None:
-    assert pin_of("      - name: check") is None
-    assert pin_of("      - run: echo uses: x") is None
+    assert pins_of("      - name: check") == []
+    assert pins_of("      - run: echo uses: x") == []

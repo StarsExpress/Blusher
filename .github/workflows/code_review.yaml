@@ -63,9 +63,9 @@ jobs:
           # block scalar or a Markdown example. A failed lookup is "not checked", never "verified",
           # and never fails the step.
           if [ "$diff_error" = "true" ]; then
-            printf 'the diff could not be read, so no pinned action was checked\n' > facts.txt
-          elif ! python3 -m tools.pin_check --diff pr.raw --root . > facts.txt; then
-            printf 'the pin check did not run: the workflow could not read the diff\n' > facts.txt
+            printf 'not checked: the diff could not be read\n' > facts.txt
+          elif ! env -u GH_TOKEN python3 -m tools.pin_check --diff pr.raw --root . > facts.txt; then
+            printf 'not checked: the pin check did not run, so no pin in this diff was checked\n' > facts.txt
           fi
 
           echo "truncated=$truncated" >> "$GITHUB_OUTPUT"

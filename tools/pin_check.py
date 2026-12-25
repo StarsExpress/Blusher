@@ -48,6 +48,13 @@ class Pin:
     tag: str
 
 
+def opens_quote(line: str, index: int) -> bool:
+    """Whether the quote at `index` starts a scalar, rather than sitting inside a plain word."""
+    before = line[:index].rstrip()
+
+    return not before or before[-1] in KEY_DELIMITERS
+
+
 def mask_quotes(line: str) -> str:
     """The line with every quoted value blanked, so a key inside one is not read as a key."""
     masked = list(line)
@@ -56,7 +63,7 @@ def mask_quotes(line: str) -> str:
     while index < len(line):
         quote = line[index]
 
-        if quote not in ("'", '"'):
+        if quote not in ("'", '"') or not opens_quote(line, index):
             index += 1
             continue
 
@@ -81,7 +88,7 @@ def strip_comment(line: str) -> str:
     while index < len(line):
         character = line[index]
 
-        if character in ("'", '"'):
+        if character in ("'", '"') and opens_quote(line, index):
             end = line.find(character, index + 1)
 
             if end < 0:
@@ -142,23 +149,36 @@ def tag_of(comment: str) -> str:
     return ""
 
 
-def pin_of(line: str) -> Pin | None:
-    """The pin a YAML line sets as `uses`, or None when the line sets none."""
-    masked = mask_quotes(line)
-    found = KEY_PATTERN.search(masked)
+def pins_of(line: str) -> list[Pin]:
+    """The pins a YAML line sets as `uses`, in the order the keys appear on it."""
+    code = strip_comment(line)
+    masked = mask_quotes(code)
+    pins: list[Pin] = []
 
-    if found is None:
+    for found in KEY_PATTERN.finditer(masked):
+        before = masked[:found.start()].rstrip()
+
+        if before and before[-1] not in KEY_DELIMITERS:
+            continue
+
+        value, after = scalar(line[found.end():])
+        comment = COMMENT_PATTERN.search(after)
+        pins.append(Pin(value, tag_of(comment.group(1)) if comment else ""))
+
+    return pins
+
+
+def previous_value_pin(lines: list[str], number: int, numbers: set[int], inside: set[int]) -> Pin | None:
+    """The pin whose value is at `number` and whose key sits on the line above it, unedited."""
+    if number < 2 or number - 1 in numbers or number - 1 in inside:
         return None
 
-    before = masked[:found.start()].rstrip()
+    keys = pins_of(lines[number - 2])
 
-    if before and before[-1] not in KEY_DELIMITERS:
+    if not keys or keys[-1].value:
         return None
 
-    value, after = scalar(line[found.end():])
-    comment = COMMENT_PATTERN.search(after)
-
-    return Pin(value, tag_of(comment.group(1)) if comment else "")
+    return continued_value(keys[-1], lines, number - 1)
 
 
 def continued_value(pin: Pin, lines: list[str], number: int) -> Pin:
@@ -283,6 +303,12 @@ def fact_of(pin: Pin, lookup: TagLookup) -> str:
     if value.startswith("./"):
         return f"local action: {value}"
 
+    if value.startswith("docker://"):
+        if "@sha256:" in value:
+            return f"not checked: {value}, a Docker image digest"
+
+        return f"not pinned to a commit: {value}"
+
     if "@" not in value:
         return f"not checked: {value}, not a repository name"
 
@@ -334,10 +360,16 @@ def facts_for_file(path: str, numbers: set[int], root: Path, lookup: TagLookup) 
             facts.append(f"not checked: {path}, the diff names line {number} and the file has none")
             continue
 
-        pin = pin_of(lines[number - 1])
+        pins = pins_of(lines[number - 1])
+
+        if pins:
+            facts.extend(fact_of(continued_value(pin, lines, number), lookup) for pin in pins)
+            continue
+
+        pin = previous_value_pin(lines, number, numbers, inside)
 
         if pin is not None:
-            facts.append(fact_of(continued_value(pin, lines, number), lookup))
+            facts.append(fact_of(pin, lookup))
 
     return facts
 
