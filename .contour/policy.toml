@@ -32,6 +32,10 @@ scope = "forbid"
 # Summary, Changes, Verification: a Blusher change is a style or naming rule, so there is no risk
 # section and nothing that needs a Caveats heading. Extra headings are still allowed.
 body_sections = ["summary", "changes", "verification"]
+# The review workflow is part of the work: an agent may fix what it reports without waiting for a second
+# instruction, and stops after two fix-and-push steps to report what is left.
+agent_may_address_review = "always"
+single_attempted_address_max_steps = 2
 
 [merges]
 # Squash: the landing subject is the pull-request title and the landing body is the pull-request
