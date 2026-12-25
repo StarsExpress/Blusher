@@ -18,3 +18,4 @@ One page per test script. A new script needs its page here and a row in the tabl
 | Change a manifest, a hook path, the icon or the DSH bundle | [TEST_PLUGIN_PACKAGING.md](TEST_PLUGIN_PACKAGING.md) |
 | Change the runbook's shape or the test index | [TEST_RUNBOOK_DOCS.md](TEST_RUNBOOK_DOCS.md) |
 | Change the house style tool itself | [TEST_CODE_STYLE.md](TEST_CODE_STYLE.md) |
+| Change the pin check the review workflow runs | [TEST_PIN_CHECK.md](TEST_PIN_CHECK.md) |
