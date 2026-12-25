@@ -156,7 +156,7 @@ def test_a_reusable_workflow_pin_is_read(tmp_path: Path) -> None:
 
 
 def test_a_quoted_path_in_the_header_is_read(tmp_path: Path) -> None:
-    path = "docs/with space.yml"
+    path = ".github/workflows/with space.yml"
     target = tmp_path / path
     target.parent.mkdir(parents=True)
     line = f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2"
@@ -229,9 +229,11 @@ def test_a_file_missing_from_the_workspace_is_reported(tmp_path: Path) -> None:
 
 
 def test_a_path_outside_the_workspace_is_reported(tmp_path: Path) -> None:
-    diff = diff_of("../outside.yml", f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2")
+    diff = diff_of("../.github/workflows/outside.yml", f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2")
 
-    assert facts(tmp_path, diff) == ["not checked: ../outside.yml, the file could not be read"]
+    assert facts(tmp_path, diff) == [
+        "not checked: ../.github/workflows/outside.yml, the file could not be read"
+    ]
 
 
 def test_a_diff_without_pins_says_so(tmp_path: Path) -> None:
@@ -239,6 +241,99 @@ def test_a_diff_without_pins_says_so(tmp_path: Path) -> None:
 
     assert facts(tmp_path, diff) == ["no pinned actions in this diff"]
 
+def test_a_block_scalar_after_a_dash_ends_at_the_key_column(tmp_path: Path) -> None:
+    lines = [
+        "      - if: >-",
+        "          always()",
+        f"        uses: actions/checkout@{CHECKOUT} # v4.2.2",
+    ]
+    diff = workspace(tmp_path, ".github/workflows/ci.yml", *lines)
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_comment_that_ends_in_a_greater_than_opens_no_block(tmp_path: Path) -> None:
+    lines = [
+        "      - name: Setup # <matrix>",
+        f"        uses: actions/checkout@{CHECKOUT} # v4.2.2",
+    ]
+    diff = workspace(tmp_path, ".github/workflows/ci.yml", *lines)
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_quoted_value_that_names_uses_is_not_the_pin(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        '      - { name: "it uses: ./x", uses: evil/action@main }',
+    )
+
+    assert facts(tmp_path, diff) == ["not pinned to a commit: evil/action@main"]
+
+
+def test_a_flow_sequence_on_one_line_is_read(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        f"      steps: [{{ uses: actions/checkout@{CHECKOUT} }}] # v4.2.2",
+    )
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_flow_mapping_after_a_key_is_read(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        f"    call: {{ uses: octo/reusable/.github/workflows/ci.yml@{SPARE} }} # v1",
+    )
+
+    assert facts(tmp_path, diff) == [
+        "verified: octo/reusable/.github/workflows/ci.yml@0123456 is the commit of tag v1, "
+        "which is a moving tag"
+    ]
+
+
+def test_a_bare_number_in_the_comment_is_not_the_tag(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2 node 20",
+    )
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_date_in_the_comment_is_not_the_tag(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2 as of 2026-01-01",
+    )
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_value_on_the_next_line_is_read(tmp_path: Path) -> None:
+    lines = ["      - uses:", f"          actions/checkout@{CHECKOUT} # v4.2.2"]
+    diff = workspace(tmp_path, ".github/workflows/ci.yml", *lines)
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_uses_key_outside_a_workflow_is_not_read(tmp_path: Path) -> None:
+    diff = workspace(tmp_path, "docker-compose.yml", "services: { x: { uses: actions/checkout@v4 } }")
+
+    assert facts(tmp_path, diff) == ["no pinned actions in this diff"]
+
+
+def test_an_action_file_is_read(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path, ".github/actions/build/action.yml", f"  - uses: actions/checkout@{CHECKOUT} # v4.2.2"
+    )
+
+    assert facts(tmp_path, diff) == [VERIFIED]
 
 def test_the_same_pin_on_two_lines_is_reported_once(tmp_path: Path) -> None:
     line = f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2"
