@@ -1,9 +1,8 @@
 """Check the action pins a diff adds against the tags their comments name.
 
 Dev-only tool: the code-review workflow runs it to write `facts.txt` before the reviewer reads the
-diff, and the shipped package does not carry it. It reads the pinned line out of the file the diff
-names rather than out of the diff's text, so the same words inside a block scalar or a Markdown
-example are not a pin. It is a line reader that tracks quotes and block scalars, not a YAML parser.
+diff, and the shipped package does not carry it. Each changed workflow or `action.yml` is parsed with
+PyYAML, so a `uses:` inside a `run: |` scalar, a quoted value or a Markdown example is never a pin.
 
 Usage (from the repository root):
     python -m tools.pin_check --diff pr.raw
@@ -16,9 +15,15 @@ import argparse
 import re
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+
+try:
+    import yaml
+
+except ImportError:
+    yaml = None
 
 HEADER_PREFIX = "diff --git "
 HUNK_PREFIX = "@@ "
@@ -26,122 +31,32 @@ TAG_PREFIX = "refs/tags/"
 WORKFLOW_DIRECTORY = ".github/workflows/"
 WORKFLOW_SUFFIXES = (".yml", ".yaml")
 ACTION_FILES = ("action.yml", "action.yaml")
-KEY_DELIMITERS = "{[,:-'\""
+PUNCTUATION = ".,;:"
 
 HUNK_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 REFERENCE_PATTERN = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$")
 COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 MOVING_PATTERN = re.compile(r"^v[0-9]+$")
 VERSION_PATTERN = re.compile(r"^(?:v[0-9][0-9A-Za-z._+-]*|[0-9]+\.[0-9][0-9A-Za-z._+-]*)$")
-KEY_PATTERN = re.compile(r"""(?<![A-Za-z0-9_.-])(?:"uses"|'uses'|uses)\s*:""")
 COMMENT_PATTERN = re.compile(r"#\s*(.+)$")
-BLOCK_PATTERN = re.compile(r":\s*[|>][+-]?[0-9]*\s*$")
+PARSER_MISSING = "PyYAML is not installed; run `python -m pip install pyyaml`."
 
 TagLookup = Callable[[str], dict[str, str] | None]
 
 
 @dataclass(frozen=True)
 class Pin:
-    """One `uses:` value an added line sets, with the tag its trailing comment names."""
+    """One `uses:` value, the line it sits on, and the tag its trailing comment names."""
 
+    line: int
     value: str
     tag: str
-
-
-def opens_quote(line: str, index: int) -> bool:
-    """Whether the quote at `index` starts a scalar, rather than sitting inside a plain word."""
-    before = line[:index].rstrip()
-
-    return not before or before[-1] in KEY_DELIMITERS
-
-
-def mask_quotes(line: str) -> str:
-    """The line with every quoted value blanked, so a key inside one is not read as a key."""
-    masked = list(line)
-    index = 0
-
-    while index < len(line):
-        quote = line[index]
-
-        if quote not in ("'", '"') or not opens_quote(line, index):
-            index += 1
-            continue
-
-        end = line.find(quote, index + 1)
-
-        if end < 0:
-            break
-
-        if not line[end + 1:].lstrip().startswith(":"):
-            for position in range(index + 1, end):
-                masked[position] = " "
-
-        index = end + 1
-
-    return "".join(masked)
-
-
-def strip_comment(line: str) -> str:
-    """A line up to its comment, which starts at a `#` that follows a space or starts the line."""
-    index = 0
-
-    while index < len(line):
-        character = line[index]
-
-        if character in ("'", '"') and opens_quote(line, index):
-            end = line.find(character, index + 1)
-
-            if end < 0:
-                return line
-
-            index = end + 1
-            continue
-
-        if character == "#" and (index == 0 or line[index - 1] in " \t"):
-            return line[:index]
-
-        index += 1
-
-    return line
-
-
-def indent_of(line: str) -> int:
-    """The column the key of a line starts at, past the indentation and any sequence dash."""
-    stripped = line.lstrip(" ")
-    column = len(line) - len(stripped)
-
-    if stripped.startswith("-"):
-        rest = stripped[1:]
-        column += 1 + len(rest) - len(rest.lstrip(" "))
-        stripped = rest.lstrip(" ")
-
-    return column
-
-
-def scalar(text: str) -> tuple[str, str]:
-    """The value a `uses:` key starts with, and the text that follows it."""
-    text = text.lstrip()
-    quote = text[:1]
-
-    if quote in ("'", '"'):
-        end = text.find(quote, 1)
-
-        return (text[1:end], text[end + 1:]) if end >= 0 else ("", "")
-
-    cut = len(text)
-
-    for index, character in enumerate(text):
-        if character in " \t,}]":
-            cut = index
-            break
-
-    return text[:cut], text[cut:]
 
 
 def tag_of(comment: str) -> str:
     """The tag a trailing comment names: its last version-shaped word, or nothing."""
     for word in reversed(comment.split()):
-        candidate = word.rsplit("@", 1)[-1]
+        candidate = word.rsplit("@", 1)[-1].rstrip(PUNCTUATION)
 
         if VERSION_PATTERN.match(candidate):
             return candidate
@@ -149,56 +64,58 @@ def tag_of(comment: str) -> str:
     return ""
 
 
-def pins_of(line: str) -> list[Pin]:
-    """The pins a YAML line sets as `uses`, in the order the keys appear on it."""
-    code = strip_comment(line)
-    masked = mask_quotes(code)
-    pins: list[Pin] = []
+def mapping_nodes(root: yaml.Node) -> Iterator[yaml.MappingNode]:
+    """Every mapping in a document's node tree, in no particular order."""
+    stack: list[yaml.Node] = [root]
 
-    for found in KEY_PATTERN.finditer(masked):
-        before = masked[:found.start()].rstrip()
+    while stack:
+        node = stack.pop()
 
-        if before and before[-1] not in KEY_DELIMITERS:
-            continue
+        if isinstance(node, yaml.MappingNode):
+            yield node
 
-        value, after = scalar(line[found.end():])
-        comment = COMMENT_PATTERN.search(after)
-        pins.append(Pin(value, tag_of(comment.group(1)) if comment else ""))
+            for key, value in node.value:
+                stack.append(key)
+                stack.append(value)
 
-    return pins
-
-
-def previous_value_pin(lines: list[str], number: int, numbers: set[int], inside: set[int]) -> Pin | None:
-    """The pin whose value is at `number` and whose key sits on the line above it, unedited."""
-    if number < 2 or number - 1 in numbers or number - 1 in inside:
-        return None
-
-    keys = pins_of(lines[number - 2])
-
-    if not keys or keys[-1].value:
-        return None
-
-    return continued_value(keys[-1], lines, number - 1)
+        elif isinstance(node, yaml.SequenceNode):
+            stack.extend(node.value)
 
 
-def continued_value(pin: Pin, lines: list[str], number: int) -> Pin:
-    """A pin whose value sits on the line after its key, where YAML allows it."""
-    if pin.value or number >= len(lines):
-        return pin
+def tag_after(lines: list[str], node: yaml.ScalarNode) -> str:
+    """The tag named by the comment that follows a scalar value on its last line."""
+    row = node.end_mark.line
 
-    following = lines[number]
+    if row >= len(lines):
+        return ""
 
-    if len(following) - len(following.lstrip(" ")) <= indent_of(lines[number - 1]):
-        return pin
+    comment = COMMENT_PATTERN.search(lines[row][node.end_mark.column:])
 
-    value, after = scalar(following.strip())
+    return tag_of(comment.group(1)) if comment else ""
 
-    if not value:
-        return pin
 
-    comment = COMMENT_PATTERN.search(after)
+def pins_in(text: str) -> list[Pin]:
+    """Every `uses` key in a YAML document, with the line it sits on and its tag."""
+    root = yaml.compose(text)
 
-    return Pin(value, tag_of(comment.group(1)) if comment else "")
+    if root is None:
+        return []
+
+    lines = text.splitlines()
+    found: list[tuple[int, int, Pin]] = []
+
+    for mapping in mapping_nodes(root):
+        for key, value in mapping.value:
+            if not isinstance(key, yaml.ScalarNode) or key.value != "uses":
+                continue
+
+            if not isinstance(value, yaml.ScalarNode):
+                continue
+
+            pin = Pin(value.start_mark.line + 1, value.value, tag_after(lines, value))
+            found.append((value.start_mark.line, value.start_mark.column, pin))
+
+    return [pin for _, _, pin in sorted(found, key=lambda entry: entry[:2])]
 
 
 def header_path(line: str) -> str | None:
@@ -249,33 +166,6 @@ def added_lines(text: str) -> dict[str, set[int]]:
     return groups
 
 
-def block_lines(lines: list[str]) -> set[int]:
-    """The 1-based numbers of the lines that sit inside a YAML block scalar."""
-    inside: set[int] = set()
-    indent = -1
-
-    for number, line in enumerate(lines, 1):
-        if indent >= 0:
-            stripped = line.strip()
-
-            if not stripped:
-                inside.add(number)
-                continue
-
-            column = len(line) - len(line.lstrip(" "))
-
-            if column > indent:
-                inside.add(number)
-                continue
-
-            indent = -1
-
-        if BLOCK_PATTERN.search(strip_comment(line)):
-            indent = indent_of(line)
-
-    return inside
-
-
 def is_workflow(path: str) -> bool:
     """Whether a path is a workflow or an action file: the two places a `uses:` key runs."""
     if not path.endswith(WORKFLOW_SUFFIXES):
@@ -284,13 +174,13 @@ def is_workflow(path: str) -> bool:
     return WORKFLOW_DIRECTORY in path or path.rsplit("/", 1)[-1] in ACTION_FILES
 
 
-def workspace_lines(root: Path, path: str) -> list[str] | None:
-    """The lines of a file in the workspace, or None when it cannot be read."""
+def workspace_text(root: Path, path: str) -> str | None:
+    """The text of a file in the workspace, or None when it cannot be read."""
     if path.startswith("/") or ".." in Path(path).parts:
         return None
 
     try:
-        return Path(root, path).read_text(encoding="utf-8", errors="replace").splitlines()
+        return Path(root, path).read_text(encoding="utf-8", errors="replace")
 
     except OSError:
         return None
@@ -344,34 +234,18 @@ def fact_of(pin: Pin, lookup: TagLookup) -> str:
 
 def facts_for_file(path: str, numbers: set[int], root: Path, lookup: TagLookup) -> list[str]:
     """The facts lines for the pins one file's added lines set."""
-    lines = workspace_lines(root, path)
+    text = workspace_text(root, path)
 
-    if lines is None:
+    if text is None:
         return [f"not checked: {path}, the file could not be read"]
 
-    inside = block_lines(lines)
-    facts: list[str] = []
+    try:
+        pins = pins_in(text)
 
-    for number in sorted(numbers):
-        if number in inside:
-            continue
+    except yaml.YAMLError:
+        return [f"not checked: {path}, the file is not valid YAML"]
 
-        if number > len(lines):
-            facts.append(f"not checked: {path}, the diff names line {number} and the file has none")
-            continue
-
-        pins = pins_of(lines[number - 1])
-
-        if pins:
-            facts.extend(fact_of(continued_value(pin, lines, number), lookup) for pin in pins)
-            continue
-
-        pin = previous_value_pin(lines, number, numbers, inside)
-
-        if pin is not None:
-            facts.append(fact_of(pin, lookup))
-
-    return facts
+    return [fact_of(pin, lookup) for pin in pins if pin.line in numbers]
 
 
 def facts_for_diff(groups: dict[str, set[int]], root: Path, lookup: TagLookup) -> list[str]:
@@ -428,8 +302,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def main(argv: list[str]) -> int:
-    """Print the facts file; 0 when it ran, 2 when the diff itself could not be read."""
+    """Print the facts file; 0 when it ran, 2 when it could not."""
     options = parse_args(argv)
+
+    if yaml is None:
+        print(PARSER_MISSING, file=sys.stderr)
+        return 2
+
     diff = Path(options.diff)
 
     try:

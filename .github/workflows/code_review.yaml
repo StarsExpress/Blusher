@@ -34,6 +34,15 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Install the pin checker's parser
+        # PyYAML is not in the standard library, and the pin check runs before the reviewer reads the
+        # diff. A venv keeps it off the runner's own Python; a failure here is not fatal, because the
+        # check then writes "not checked" instead of facts.
+        continue-on-error: true
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pin"
+          "$RUNNER_TEMP/pin/bin/pip" install --quiet "pyyaml==6.0.3"
+
       - name: Collect the pull request
         id: collect
         env:
@@ -64,7 +73,7 @@ jobs:
           # and never fails the step.
           if [ "$diff_error" = "true" ]; then
             printf 'not checked: the diff could not be read\n' > facts.txt
-          elif ! env -u GH_TOKEN python3 -m tools.pin_check --diff pr.raw --root . > facts.txt; then
+          elif ! env -u GH_TOKEN "$RUNNER_TEMP/pin/bin/python" -m tools.pin_check --diff pr.raw --root . > facts.txt; then
             printf 'not checked: the pin check did not run, so no pin in this diff was checked\n' > facts.txt
           fi
 
