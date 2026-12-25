@@ -55,9 +55,9 @@ jobs:
           fi
 
           # Pinned actions: the reviewer reads files only and has no network, so the workflow checks a pin
-          # against its tag here and hands over the answer. A value from the diff is data: the repository
-          # name is validated before it reaches a command, and a failed lookup is "not checked", never
-          # "verified", and never fails the step.
+          # against its tag here and hands over the answer. The diff is data: a name is validated before it
+          # reaches a command, and a failed lookup is "not checked", never "verified", and never fails the
+          # step.
           : > facts.txt
           pins=''
           if [ -f pr.raw ]; then
@@ -67,23 +67,25 @@ jobs:
           if [ -z "$pins" ]; then
             printf 'no pinned actions in this diff\n' > facts.txt
           fi
-          for pin in $pins; do
+          while IFS= read -r pin; do
+            [ -n "$pin" ] || continue
             ref=${pin%@*}
             sha=${pin##*@}
-            comment=$(grep -F "$pin" pr.raw | grep -E '^\+' | head -1 \
-              | sed -n 's/.*#[[:space:]]*\([^[:space:]]*\).*/\1/p')
             if ! printf '%s' "$ref" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' \
               || ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
               printf 'not checked: %s, not a repository name\n' "$pin" >> facts.txt
               continue
             fi
+            # Read the tag out of the added line that carries this pin; awk does not parse the text as options.
+            comment=$(awk -v p="$pin" '/^\+/ && !/^\+\+\+/ && index($0, p) { print; exit }' pr.raw \
+              | sed -n 's/.*#[[:space:]]*\([^[:space:]]*\).*/\1/p' || true)
             if [ -z "$comment" ]; then
               printf 'no tag named: %s@%s has no tag in its comment\n' "$ref" "${sha:0:7}" >> facts.txt
               continue
             fi
             tags=$(git ls-remote --tags "https://github.com/$ref" 2>/dev/null) || tags=''
-            peeled=$(printf '%s\n' "$tags" | awk -v t="refs/tags/$comment^{}" '$2 == t {print $1}' | head -1)
-            plain=$(printf '%s\n' "$tags" | awk -v t="refs/tags/$comment" '$2 == t {print $1}' | head -1)
+            peeled=$(printf '%s\n' "$tags" | awk -v t="refs/tags/$comment^{}" '$2 == t {print $1; exit}')
+            plain=$(printf '%s\n' "$tags" | awk -v t="refs/tags/$comment" '$2 == t {print $1; exit}')
             target=${peeled:-$plain}
             if [ -z "$target" ]; then
               printf 'not checked: %s, the tag list could not be fetched\n' "$ref" >> facts.txt
@@ -99,7 +101,7 @@ jobs:
               printf 'mismatch: %s@%s, but tag %s is %s\n' \
                 "$ref" "${sha:0:7}" "$comment" "${target:0:7}" >> facts.txt
             fi
-          done
+          done <<< "$pins"
 
           echo "truncated=$truncated" >> "$GITHUB_OUTPUT"
           echo "diff_error=$diff_error" >> "$GITHUB_OUTPUT"
