@@ -83,12 +83,17 @@ jobs:
               printf 'no tag named: %s@%s has no tag in its comment\n' "$ref" "${sha:0:7}" >> facts.txt
               continue
             fi
-            tags=$(git ls-remote --tags "https://github.com/$ref" 2>/dev/null) || tags=''
+            if ! tags=$(git ls-remote --tags "https://github.com/$ref" 2>/dev/null); then
+              printf 'not checked: %s, the tag list could not be fetched\n' "$ref" >> facts.txt
+              continue
+            fi
             peeled=$(printf '%s\n' "$tags" | awk -v t="refs/tags/$comment^{}" '$2 == t {print $1; exit}')
             plain=$(printf '%s\n' "$tags" | awk -v t="refs/tags/$comment" '$2 == t {print $1; exit}')
             target=${peeled:-$plain}
             if [ -z "$target" ]; then
-              printf 'not checked: %s, the tag list could not be fetched\n' "$ref" >> facts.txt
+              # The fetch worked and the tag is not in it: the comment names a tag that does not exist.
+              printf 'mismatch: %s@%s, but the repository has no tag %s\n' \
+                "$ref" "${sha:0:7}" "$comment" >> facts.txt
             elif [ "$target" = "$sha" ]; then
               if printf '%s' "$comment" | grep -Eq '^v[0-9]+$'; then
                 printf 'verified: %s@%s is the commit of tag %s, which is a moving tag\n' \
