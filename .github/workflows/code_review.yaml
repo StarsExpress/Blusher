@@ -2,7 +2,7 @@ name: Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
+    types: [opened, synchronize, ready_for_review, reopened, edited]
 
 permissions:
   contents: read
@@ -52,10 +52,6 @@ jobs:
           else
             diff_error=true
             cat diff.err >&2
-            {
-              echo "The diff could not be read."
-              sed -n '1,20p' diff.err
-            } > pr.diff
           fi
 
           echo "truncated=$truncated" >> "$GITHUB_OUTPUT"
@@ -139,7 +135,7 @@ jobs:
                 | if length == 0 then "- None." else join("\n") end;
               def section: "#### Blocking\n\(items("blocking"))\n#### Non-blocking\n\(items("non-blocking"))";
               ([.unchecked[] | select(.severity == "blocking")] | length) as $open
-              | (if (any(.findings[]; .severity == "blocking") or $open > 0) then "blocking" else "non-blocking" end) as $verdict
+              | (if (any(.findings[]; .severity == "blocking") or $open > 0 or $truncated == "true") then "blocking" else "non-blocking" end) as $verdict
               | ([if $open > 0 then "\($open) blocking item\(if $open > 1 then "s" else "" end) unverified" else empty end,
                   if $truncated == "true" then "partial: the diff was truncated" else empty end]
                  | if length == 0 then "" else " (" + join("; ") + ")" end) as $notes
