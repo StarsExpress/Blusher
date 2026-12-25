@@ -63,6 +63,8 @@ jobs:
 
       - name: Review with Claude
         id: claude
+        # The diff is the review's only input; an unreadable diff would spend tokens on an error message.
+        if: steps.collect.outputs.diff_error != 'true'
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -137,7 +139,7 @@ jobs:
                 | if length == 0 then "- None." else join("\n") end;
               def section: "#### Blocking\n\(items("blocking"))\n#### Non-blocking\n\(items("non-blocking"))";
               ([.unchecked[] | select(.severity == "blocking")] | length) as $open
-              | (if any(.findings[]; .severity == "blocking") then "blocking" else "non-blocking" end) as $verdict
+              | (if (any(.findings[]; .severity == "blocking") or $open > 0) then "blocking" else "non-blocking" end) as $verdict
               | ([if $open > 0 then "\($open) blocking item\(if $open > 1 then "s" else "" end) unverified" else empty end,
                   if $truncated == "true" then "partial: the diff was truncated" else empty end]
                  | if length == 0 then "" else " (" + join("; ") + ")" end) as $notes
