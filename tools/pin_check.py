@@ -46,22 +46,24 @@ TagLookup = Callable[[str], dict[str, str] | None]
 
 @dataclass(frozen=True)
 class Pin:
-    """One `uses:` value, the line it sits on, and the tag its trailing comment names."""
+    """One `uses:` value, the lines it spans, and the tag its trailing comment names."""
 
-    line: int
+    start_line: int
+    end_line: int
     value: str
     tag: str
 
 
 def tag_of(comment: str) -> str:
-    """The tag a trailing comment names: its last version-shaped word, or nothing."""
-    for word in reversed(comment.split()):
-        candidate = word.rsplit("@", 1)[-1].rstrip(PUNCTUATION)
+    """The tag a trailing comment names: its first v-prefixed version, else its first dotted one."""
+    words = [word.rsplit("@", 1)[-1].rstrip(PUNCTUATION) for word in comment.split()]
+    tagged = [word for word in words if VERSION_PATTERN.match(word)]
 
-        if VERSION_PATTERN.match(candidate):
-            return candidate
+    for word in tagged:
+        if word.startswith("v"):
+            return word
 
-    return ""
+    return tagged[0] if tagged else ""
 
 
 def mapping_nodes(root: yaml.Node) -> Iterator[yaml.MappingNode]:
@@ -83,13 +85,21 @@ def mapping_nodes(root: yaml.Node) -> Iterator[yaml.MappingNode]:
 
 
 def tag_after(lines: list[str], node: yaml.ScalarNode) -> str:
-    """The tag named by the comment that follows a scalar value on its last line."""
-    row = node.end_mark.line
+    """The tag named by the comment that follows a scalar value.
+
+    A block scalar (`|` or `>`) takes its comment on the indicator line, where the value begins;
+    every other scalar takes it on the line where the value ends. Nothing past the value is read.
+    """
+    if node.style in ("|", ">"):
+        row, column = node.start_mark.line, node.start_mark.column
+
+    else:
+        row, column = node.end_mark.line, node.end_mark.column
 
     if row >= len(lines):
         return ""
 
-    comment = COMMENT_PATTERN.search(lines[row][node.end_mark.column:])
+    comment = COMMENT_PATTERN.search(lines[row][column:])
 
     return tag_of(comment.group(1)) if comment else ""
 
@@ -112,7 +122,12 @@ def pins_in(text: str) -> list[Pin]:
             if not isinstance(value, yaml.ScalarNode):
                 continue
 
-            pin = Pin(value.start_mark.line + 1, value.value, tag_after(lines, value))
+            pin = Pin(
+                value.start_mark.line + 1,
+                value.end_mark.line + 1,
+                value.value,
+                tag_after(lines, value),
+            )
             found.append((value.start_mark.line, value.start_mark.column, pin))
 
     return [pin for _, _, pin in sorted(found, key=lambda entry: entry[:2])]
@@ -245,7 +260,11 @@ def facts_for_file(path: str, numbers: set[int], root: Path, lookup: TagLookup) 
     except yaml.YAMLError:
         return [f"not checked: {path}, the file is not valid YAML"]
 
-    return [fact_of(pin, lookup) for pin in pins if pin.line in numbers]
+    return [
+        fact_of(pin, lookup)
+        for pin in pins
+        if any(pin.start_line <= number <= pin.end_line for number in numbers)
+    ]
 
 
 def facts_for_diff(groups: dict[str, set[int]], root: Path, lookup: TagLookup) -> list[str]:

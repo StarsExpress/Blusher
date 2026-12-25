@@ -107,6 +107,46 @@ def test_a_number_after_the_tag_is_not_the_tag(tmp_path: Path) -> None:
     assert facts(tmp_path, diff) == [VERIFIED]
 
 
+def test_a_second_version_in_the_comment_is_not_the_tag(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2, was v4.1.0",
+    )
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_python_version_after_the_tag_is_not_the_tag(tmp_path: Path) -> None:
+    diff = workspace(
+        tmp_path,
+        ".github/workflows/ci.yml",
+        f"      - uses: actions/checkout@{CHECKOUT} # v4.2.2 python 3.12",
+    )
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_block_scalar_comment_on_the_indicator_line_is_read(tmp_path: Path) -> None:
+    lines = ["      - uses: >- # v4.2.2", f"          actions/checkout@{CHECKOUT}"]
+    diff = workspace(tmp_path, ".github/workflows/ci.yml", *lines)
+
+    assert facts(tmp_path, diff) == [VERIFIED]
+
+
+def test_a_comment_after_a_block_scalar_is_not_the_tag(tmp_path: Path) -> None:
+    lines = [
+        "      - uses: >-",
+        f"          actions/checkout@{CHECKOUT}",
+        "      # v4.1.0",
+    ]
+    diff = workspace(tmp_path, ".github/workflows/ci.yml", *lines)
+
+    assert facts(tmp_path, diff) == [
+        f"no tag named: actions/checkout@{CHECKOUT[:7]} has no tag in its comment"
+    ]
+
+
 def test_a_quoted_value_is_read(tmp_path: Path) -> None:
     diff = workspace(
         tmp_path, ".github/workflows/ci.yml", f'      - uses: "actions/checkout@{CHECKOUT}" # v4.2.2'
@@ -244,6 +284,23 @@ def test_a_ref_that_is_not_a_commit_says_so(tmp_path: Path) -> None:
 def test_a_folded_value_is_read(tmp_path: Path) -> None:
     lines = ["      - uses: >-", "          actions/checkout@v7"]
     diff = workspace(tmp_path, ".github/workflows/ci.yml", *lines)
+
+    assert facts(tmp_path, diff) == ["not pinned to a commit: actions/checkout@v7"]
+
+
+def test_a_folded_value_line_edited_alone_is_read(tmp_path: Path) -> None:
+    path = ".github/workflows/ci.yml"
+    target = tmp_path / path
+    target.parent.mkdir(parents=True)
+    target.write_text("      - uses: >-\n          actions/checkout@v7\n", encoding="utf-8")
+    diff = (
+        f"diff --git a/{path} b/{path}\n"
+        f"--- a/{path}\n"
+        f"+++ b/{path}\n"
+        "@@ -1,1 +1,2 @@\n"
+        "       - uses: >-\n"
+        "+          actions/checkout@v7\n"
+    )
 
     assert facts(tmp_path, diff) == ["not pinned to a commit: actions/checkout@v7"]
 
