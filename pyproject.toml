@@ -20,7 +20,9 @@ dependencies = ['tomli>=2.0; python_version < "3.11"']
 blusher = "blusher.cli:main"
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+# PyYAML is for the dev-only pin check in tools/, which parses a workflow file; the shipped package
+# does not import it.
+test = ["pytest>=8", "pyyaml>=6"]
 
 [project.urls]
 Homepage = "https://github.com/StarsExpress/Blusher"

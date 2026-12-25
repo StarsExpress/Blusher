@@ -8,7 +8,8 @@
 The product is `src/blusher/`: the `blusher` command, the `hook` subcommand, and the three checks. The
 plugin carries wiring only — `hooks/hooks.json`, `scripts/check.py`, `commands/check.md`,
 `.claude-plugin/` and the `dsh/` bundle. `tools/` is development tooling and never ships: the byte of
-truth for the house style is a dev tool, and the product's style check is its own copy of the rules.
+truth for the house style is a dev tool, the pin check the review workflow runs is another, and the
+product's style check is its own copy of the rules.
 
 ## The Boundaries
 
