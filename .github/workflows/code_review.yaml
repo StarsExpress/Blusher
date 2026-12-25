@@ -157,13 +157,21 @@ jobs:
             fi
             # An earlier placeholder holds no review worth keeping.
             if [ -n "$OLD" ] && [ "$(printf '%s\n' "$OLD" | sed -n 2p)" != "$EMPTY" ]; then
+              OLD_SHORT=$(printf '%s\n' "$OLD" | sed -n 's/^Review of `\([0-9a-f]\{7\}\)`\..*/\1/p' | head -1)
               CORE=${OLD#"$MARKER"}
               CORE=$(printf '%s\n' "$CORE" | grep -v '^> No review was produced for `[0-9a-f]*`' || true)
               CORE=$(printf '%s\n' "$CORE" | sed '/./,$!d')
-              CORE=$(printf '%s\n' "$CORE" | sed 's/^### Verdict$/### Verdict (earlier commit)/')
+              CORE=$(printf '%s\n' "$CORE" | sed 's/^### Verdict.*$/### Verdict/')
+              if [ "$OLD_SHORT" = "$SHORT" ]; then
+                # The kept review is for this commit; only this run failed, so do not call it stale.
+                KEPT="The review below is for \`$SHORT\`, and may predate the latest title or body edit."
+              else
+                KEPT='The review below is for an earlier commit.'
+                CORE=$(printf '%s\n' "$CORE" | sed 's/^### Verdict$/### Verdict (earlier commit)/')
+              fi
               {
                 printf '%s\n' "$MARKER"
-                printf '> No review was produced for `%s`. %s The review below is for an earlier commit.\n\n' "$SHORT" "$REASON"
+                printf '> No review was produced for `%s`. %s %s\n\n' "$SHORT" "$REASON" "$KEPT"
                 printf '%s\n' "$CORE"
               } > review.md
             else

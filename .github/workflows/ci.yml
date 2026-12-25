@@ -102,6 +102,11 @@ jobs:
       - name: Install Contour
         run: python -m pip install "contour @ git+https://github.com/StarsExpress/Contour@v1.3.1"
 
+      # --policy-ref judges this branch by the base policy; this step judges the policy the branch
+      # itself would install, which the base-read recipe alone can never see.
+      - name: The policy on this branch
+        run: contour check
+
       - name: The branch and every commit in the range
         run: |
           contour check --policy-ref "$BASE_SHA" --branch "$HEAD_REF"
