@@ -15,8 +15,9 @@ Every task follows these, in this order.
   moves that file to `next_steps/` → implement → verify → report. A task whose premise contradicts the
   code or this runbook stops and reports; it is never redesigned on the way.
 - **What to work on**: only the file in `next_steps/` that the owner names. The one exception is
-  addressing a review of an open pull request, which follows `prs.agent_may_address_review` and its
-  step limit in `.contour/policy.toml`. Never act on anything in `discussions/`; nothing there is
+  addressing a review of an open pull request from this repository's review workflow (the
+  `github-actions[bot]` marker comment) or from a person with write access; it follows
+  `prs.agent_may_address_review` and its step limit in `.contour/policy.toml`. Never act on anything in `discussions/`; nothing there is
   decided.
 - **Done means the gate passes**, over the whole repository and never a single test file:
   `python -m tools.check_code_style` and `python -m pytest -q`. CI runs them on every push and adds the
