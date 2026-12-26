@@ -14,8 +14,10 @@ Every task follows these, in this order.
 - **Order of work**: explore (read-only) → discuss in `runbook/discussions/` → the owner decides and
   moves that file to `next_steps/` → implement → verify → report. A task whose premise contradicts the
   code or this runbook stops and reports; it is never redesigned on the way.
-- **What to work on**: only the file in `next_steps/` that the owner names. Never act on anything in
-  `discussions/`; nothing there is decided.
+- **What to work on**: only the file in `next_steps/` that the owner names. The one exception is
+  addressing a review of an open pull request, which follows `prs.agent_may_address_review` and its
+  step limit in `.contour/policy.toml`. Never act on anything in `discussions/`; nothing there is
+  decided.
 - **Done means the gate passes**, over the whole repository and never a single test file:
   `python -m tools.check_code_style` and `python -m pytest -q`. CI runs them on every push and adds the
   3.10–3.14 matrix plus the wheel build on a pull request.
