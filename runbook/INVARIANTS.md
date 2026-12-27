@@ -17,7 +17,9 @@ Every task follows these, in this order.
 - **What to work on**: only the file in `next_steps/` that the owner names. The one exception is
   addressing a review of an open pull request from this repository's review workflow (the
   `github-actions[bot]` marker comment) or from a person with write access; it follows
-  `prs.agent_may_address_review` and its step limit in `.contour/policy.toml`. Never act on anything in `discussions/`; nothing there is
+  `prs.agent_may_address_review` and its step limit in `.contour/policy.toml`. Addressing a review
+  includes the pull-request body: a fix that changes what the description says updates the body in the
+  same step, so the description never stays behind the code. Never act on anything in `discussions/`; nothing there is
   decided.
 - **Done means the gate passes**, over the whole repository and never a single test file:
   `python -m tools.check_code_style` and `python -m pytest -q`. CI runs them on every push and adds the
