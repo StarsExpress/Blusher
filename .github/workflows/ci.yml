@@ -61,10 +61,10 @@ jobs:
       - name: Tests
         run: python -m pytest -q
 
-  # What the tag will ship: the wheel, and the hook launcher inside it. It also runs on every push to
-  # main, because a wheel that builds on a branch must still build on the trunk it ships from.
+  # What the tag will ship: the wheel, and the hook launcher inside it. It also runs on push to
+  # main, because a wheel that builds on a branch must still build on the trunk it ships from. Workflow
+  # concurrency with cancel-in-progress means only the newest commit's package job is guaranteed to finish.
   package:
-    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
