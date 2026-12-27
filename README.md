@@ -89,8 +89,9 @@ The package carries the checks, and every route needs it. A plugin adds the wiri
 > [!IMPORTANT]
 > A plugin registers hooks and writes nothing into a repository. It does not decide what to check:
 > that is `[tool.blusher]` in the project's `pyproject.toml`, and a folder without the table is left
-> alone. Without the package the hook says so in a `systemMessage` and exits 0 instead of blocking,
-> because a missing installation is not a finding.
+> alone. In the Claude Code plugin route, a missing package is reported in a `systemMessage` and
+> the hook exits 0 instead of blocking, because a missing installation is not a finding. The DSH
+> route runs `python3 -m blusher hook` directly, so without the package Python itself errors out.
 
 ### Python package
 
@@ -134,6 +135,9 @@ dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#v1
 # A commit hash, which cannot move.
 dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#<full-40-character-sha>&path:/dsh"
 ```
+
+Then install the plugin from the profile's Plugins page, or let `plugin_manager` do it;
+`dsh/README.md` has the detail.
 
 pnpm reads `dsh/` from its own store, so `git` must be on `PATH`, but no clone and no `cd` is needed,
 and nothing is written into the repository you are working in.

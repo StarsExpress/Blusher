@@ -248,3 +248,13 @@ def test_write_feedback_must_be_a_boolean(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="post-write-feedback"):
         load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_config_discovery_resolves_relative_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    write_project(tmp_path, {}, config="[tool.blusher]\nline-length = 110\n")
+    child = tmp_path / "src"
+    child.mkdir()
+    monkeypatch.chdir(child)
+
+    assert config_file(Path(".")) is not None
+    assert load_config(Path(".")).line_length == 110

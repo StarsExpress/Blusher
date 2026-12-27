@@ -80,7 +80,7 @@ class Config:
 
 def config_file(start: Path) -> Path | None:
     """The nearest `pyproject.toml` that carries a `[tool.blusher]` table, or None."""
-    directory = start if start.is_dir() else start.parent
+    directory = (start if start.is_dir() else start.parent).resolve()
 
     for candidate_directory in (directory, *directory.parents):
         candidate = candidate_directory / CONFIG_FILE_NAME

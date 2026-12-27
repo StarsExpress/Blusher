@@ -13,7 +13,7 @@ checks = ["format", "style", "names"]
 | Key | Default | Meaning |
 |---|---|---|
 | `line-length` | 100 | The longest line `style` accepts |
-| `exclude` | `[]` | Glob patterns, matched against the path and its file name |
+| `exclude` | `[]` | Glob patterns, matched against each path relative to the walk target |
 | `checks` | all three | Which checks `blusher check` and the hook run when no flag is given |
 | `hook-scope` | `"changed"` | What the Stop hook checks: the files the session wrote, or `"repository"` |
 | `extra-rules` | `[]` | Opt-in rules to run: `dataframe-name` |
