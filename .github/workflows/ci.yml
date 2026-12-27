@@ -87,11 +87,12 @@ jobs:
           python -m zipfile -l dist/*.whl | grep -q "blusher/cli.py"
 
       # Invariant 8: the wheel ships `src/blusher/` and never `tools/`. The listing is read first, so a
-      # wheel that cannot be read fails here instead of passing silently.
+      # wheel that cannot be read fails here instead of passing silently. Any path segment `tools/`,
+      # top-level or not, is a finding: packaging through a data-files prefix escapes no check.
       - name: The wheel never ships tools/
         run: |
           listing="$(python -m zipfile -l dist/*.whl)"
-          if grep -q "^tools/" <<< "$listing"; then
+          if grep -Eq "(^|/)tools/" <<< "$listing"; then
             echo "tools/ is inside the wheel"
             exit 1
           fi
