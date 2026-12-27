@@ -43,6 +43,7 @@ SKIPPED_DIRECTORY_NAMES = {
     "node_modules",
     "dist",
     "build",
+    "experiments",
 }
 
 BRANCH_KEYWORDS = {"elif", "else", "except", "finally"}
