@@ -84,7 +84,33 @@ load.py:21:1: [style:constants-above-functions] move the constant above the func
 
 ## Dual Install
 
-The plugin carries the wiring, the package carries the checks. Install both.
+The package carries the checks, and every route needs it. A plugin adds the wiring.
+
+> [!IMPORTANT]
+> A plugin registers hooks and writes nothing into a repository. It does not decide what to check:
+> that is `[tool.blusher]` in the project's `pyproject.toml`, and a folder without the table is left
+> alone. Without the package the hook says so in a `systemMessage` and exits 0 instead of blocking,
+> because a missing installation is not a finding.
+
+### Python package
+
+Blusher is not on PyPI. Install a tag, so the checks change only when you decide they should:
+
+```bash
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v1.1.0"
+```
+
+On Python 3.10 the `tomli` dependency is installed for you.
+For a first look without choosing a version, leave the tag off:
+
+```bash
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher"
+```
+
+> [!WARNING]
+> The versionless form installs whatever `main` is at that moment, so never keep it in a project: a new
+> rule can one day block code you already shipped. To move to a newer `main`, add `--upgrade`, because
+> pip treats an installed direct reference as satisfied.
 
 ### Claude Code
 
@@ -114,8 +140,8 @@ and nothing is written into the repository you are working in.
 
 ### AGENTS.md
 
-The package only, with the agent asked to run the checks. Install the package, then paste into your
-project's `AGENTS.md`:
+The package only, with the agent asked to run the checks. Install the [package](#python-package), then
+paste into your project's `AGENTS.md`:
 
 ```markdown
 ## Appearance Check
@@ -126,40 +152,6 @@ Exit code 2 means the check did not run, not that the code is clean.
 
 This route is an instruction the agent is asked to follow. It has no hook to block a turn, unlike the
 two plugins; the agent follows it because it is written there.
-
-### The package
-
-**As Python package** — the checks all three routes call, pinned to the same tag:
-
-```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v1.1.0"
-```
-
-> [!IMPORTANT]
-> A plugin registers hooks and writes nothing into a repository. It does not decide what to check:
-> that is `[tool.blusher]` in the project's `pyproject.toml`, and a folder without the table is left
-> alone. Without the package the hook says so in a `systemMessage` and exits 0 instead of blocking,
-> because a missing installation is not a finding.
-
-To try the package without choosing a version, leave the `@v1.1.0` off; pip then installs the tip of
-the default branch. Run it again with `--upgrade` to move to a newer tip, because pip treats an
-installed direct reference as satisfied:
-
-```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher"
-```
-
-> [!NOTE]
-> Blusher is not on PyPI. The tagged form is the one to keep in a project, so the checks change only
-> when you decide they should.
-
-`tomllib` is in the standard library from Python 3.11; on 3.10 the `tomli` dependency is installed for
-you.
-
-> [!WARNING]
-> The versionless form installs whatever `main` is at that moment. It is for a first look, never for a
-> project: a checker that moves under you cannot be reasoned about, and a project that silently picks
-> up a new rule will one day block on code it already shipped.
 
 ## Use
 
