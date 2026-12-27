@@ -4,9 +4,9 @@
 
 # Blusher: Save Context by Enforcing Clear Python Code
 
-[![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-plugin-5364F0?logo=deepseek&logoColor=white&labelColor=1F2328&style=plastic)](#dual-install)
-[![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white&labelColor=1F2328&style=plastic)](#dual-install)
-[![AGENTS.md](https://img.shields.io/badge/AGENTS.md-friendly-2EA043?labelColor=1F2328&style=plastic)](AGENTS.md)
+[![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-plugin-5364F0?logo=deepseek&logoColor=white&labelColor=1F2328&style=plastic)](#deepseek-harness)
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white&labelColor=1F2328&style=plastic)](#claude-code)
+[![AGENTS.md](https://img.shields.io/badge/AGENTS.md-friendly-2EA043?labelColor=1F2328&style=plastic)](#agentsmd)
 [![CI](https://img.shields.io/github/actions/workflow/status/StarsExpress/Blusher/ci.yml?branch=main&style=plastic)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB&style=plastic)](https://www.python.org)
 [![Version](https://img.shields.io/badge/version-1.1.0-blue&style=plastic)](https://github.com/StarsExpress/Blusher/releases)
@@ -86,16 +86,20 @@ load.py:21:1: [style:constants-above-functions] move the constant above the func
 
 The plugin carries the wiring, the package carries the checks. Install both.
 
-**As Claude Code plugin** — the `/check` command and the hooks, through the marketplace manifest at the
-repository root. Type these inside Claude Code, not in a shell:
+### Claude Code
+
+The `/check` command and the hooks, through the marketplace manifest at the repository root. Type these
+inside Claude Code, not in a shell:
 
 ```
 /plugin marketplace add StarsExpress/Blusher
 /plugin install blusher@blusher
 ```
 
-**As DeepSeek Harness plugin** — the same hooks through the bundle in `dsh/`, without cloning. Pin a tag
-(easy to read) or a commit (cannot move):
+### DeepSeek Harness
+
+The same hooks through the bundle in `dsh/`, without cloning. Pin a tag (easy to read) or a commit
+(cannot move):
 
 ```bash
 # A tag, easy to read.
@@ -108,7 +112,24 @@ dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#<f
 pnpm reads `dsh/` from its own store, so `git` must be on `PATH`, but no clone and no `cd` is needed,
 and nothing is written into the repository you are working in.
 
-**As Python package** — the checks both plugins call, pinned to the same tag:
+### AGENTS.md
+
+The package only, with the agent asked to run the checks. Install the package, then paste into your
+project's `AGENTS.md`:
+
+```markdown
+## Appearance Check
+
+After editing Python files, run `blusher check <files>` and fix every finding.
+Exit code 2 means the check did not run, not that the code is clean.
+```
+
+This route is an instruction the agent is asked to follow. It has no hook to block a turn, unlike the
+two plugins; the agent follows it because it is written there.
+
+### The package
+
+**As Python package** — the checks all three routes call, pinned to the same tag:
 
 ```bash
 pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v1.1.0"
