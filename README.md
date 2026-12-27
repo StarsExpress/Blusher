@@ -386,7 +386,7 @@ python -m tools.check_code_style   # Repository's own house style.
 python -m pytest -q                # Whole suite.
 ```
 
-Both run in CI, suite also on Python 3.10–3.14, and wheel is built on every push and on every pull request. Workflow of this repository lives in `runbook/`; `CLAUDE.md` is the entry point.
+Both run in CI, suite also on Python 3.10–3.14, and wheel is built on every push and on every pull request. Workflow of this repository lives in `runbook/`; `AGENTS.md` is the entry point.
 
 ## Layout
 

@@ -11,7 +11,7 @@ for a given situation. Here the reader is usually an agent, and the situation is
 it. Nothing here restates the code; where a file and the code disagree, the code wins and the file
 is wrong.
 
-`CLAUDE.md` at the repository root is the entry point. It sends you to `INVARIANTS.md` first, then
+`AGENTS.md` at the repository root is the entry point. It sends you to `INVARIANTS.md` first, then
 back here to pick the file for your task.
 
 ## Read This First, By Task
@@ -84,4 +84,4 @@ line 3: one-line summary: what it is and where it stands
 - **A decision** goes into `DECISIONS.md` with its reason; how it works goes into `ARCHITECTURE.md`.
 - **A behavior change** updates the paragraph of `ARCHITECTURE.md` that describes it, in the same
   change. A diagram that disagrees with the text is fixed with the text.
-- **`CLAUDE.md` stays short.** Anything needed for only one kind of task belongs here instead.
+- **`AGENTS.md` stays short.** Anything needed for only one kind of task belongs here instead.

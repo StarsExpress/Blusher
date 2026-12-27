@@ -3,7 +3,7 @@
 # The authority for how a branch, a commit, a pull request and a merge are shaped here; the
 # `contour` skill is the procedure that reads it. The reasons are in runbook/DECISIONS.md, "Version
 # control". Written by hand: `contour init` also writes skill copies and AGENTS/CLAUDE blocks, and
-# this repository keeps its CLAUDE.md short and its skill installed globally.
+# this repository keeps its AGENTS.md short and its skill installed globally.
 
 contour = 1
 
