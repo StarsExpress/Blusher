@@ -10,6 +10,9 @@ build/
 dist/
 .idea/
 
+# Deliberately messy code for Blusher experiments; gitignored and skipped by both checkers.
+/experiments/
+
 # Tarballs packed from the DSH bundle, for a local install; the patch itself is tracked now.
 dsh/dist/
 

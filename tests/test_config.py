@@ -248,3 +248,44 @@ def test_write_feedback_must_be_a_boolean(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="post-write-feedback"):
         load_config(write_project(tmp_path, {}, config=config))
+
+
+def test_config_discovery_resolves_relative_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    write_project(tmp_path, {}, config="[tool.blusher]\nline-length = 110\n")
+    child = tmp_path / "src"
+    child.mkdir()
+    monkeypatch.chdir(child)
+
+    assert config_file(Path(".")) is not None
+    assert load_config(Path(".")).line_length == 110
+
+
+def test_a_linked_folder_keeps_the_table_of_the_path_as_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = write_project(tmp_path / "project", {}, config="[tool.blusher]\nline-length = 110\n")
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (project / "shared").symlink_to(shared, target_is_directory=True)
+    monkeypatch.chdir(project)
+
+    assert load_config(Path("shared")).line_length == 110
+
+
+def test_a_pyproject_that_is_not_utf_8_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_bytes(b"[tool.blusher]\n# \xff\n")
+
+    with pytest.raises(ConfigError, match="cannot read"):
+        load_config(tmp_path)
+
+
+def test_dot_dot_after_a_link_follows_the_filesystem(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = write_project(tmp_path / "here", {}, config="[tool.blusher]\nline-length = 90\n")
+    other = write_project(tmp_path / "other", {}, config="[tool.blusher]\nline-length = 110\n")
+    (other / "folder").mkdir()
+    (here / "link").symlink_to(other / "folder", target_is_directory=True)
+    monkeypatch.chdir(here)
+
+    assert load_config(Path("link/..")).line_length == 110

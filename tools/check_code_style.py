@@ -613,7 +613,10 @@ def check_source(text: str, path: str) -> list[Violation]:
 
 
 def is_skipped(relative_path: Path) -> bool:
-    """Whether a path sits in a virtual environment, a cache or a build folder, which are never checked."""
+    """Whether a path is in an environment, cache, build or root experiments folder, never checked."""
+    if relative_path.parts[:1] == ("experiments",):
+        return True
+
     return bool(SKIPPED_DIRECTORY_NAMES.intersection(relative_path.parts))
 
 

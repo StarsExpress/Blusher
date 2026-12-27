@@ -9,3 +9,4 @@ without marking it is testing the silence, not the check. The cap, its reset aft
 ignored `stop_hook_active`, the excluded marked file, the subdirectory stop and the opt-in write
 feedback each have a test; the feedback tests assert the payload `run_hook` returns, and the CLI tests
 assert exit 2 with stderr and exit 0 with no output.
+Broken TOML is pinned to a `systemMessage`, never a traceback.

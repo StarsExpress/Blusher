@@ -289,10 +289,13 @@ def run_hook(mark: bool = False) -> dict[str, Any] | None:
     start = Path(str(event.get("cwd") or Path.cwd())).expanduser().resolve()
     session_id = str(event.get("session_id") or "")
 
-    if not start.is_dir() or config_file(start) is None:
+    if not start.is_dir():
         return None
 
     try:
+        if config_file(start) is None:
+            return None
+
         config = load_config(start)
 
     except ConfigError as error:

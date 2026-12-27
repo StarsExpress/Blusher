@@ -18,7 +18,7 @@ def missing_message() -> str:
         "Blusher is registered as a plugin, but the `blusher` package is not importable by the "
         f"interpreter that ran this hook ({sys.executable}), so no check ran. Install it for that "
         f"interpreter ({INSTALL_HINT}), or point the hook at your venv's Python by editing "
-        "hooks/hooks.json."
+        "the hook configuration."
     )
 
 

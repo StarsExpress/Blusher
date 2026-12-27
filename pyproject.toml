@@ -36,6 +36,7 @@ where = ["src"]
 # makes: pytest owns its fixture names, and a test has no signature to hint.
 [tool.blusher]
 line-length = 120
+exclude = ["experiments"]
 
 [[tool.blusher.overrides]]
 path = "tests/**"

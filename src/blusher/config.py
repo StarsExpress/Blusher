@@ -11,6 +11,7 @@ does not change meaning when a subfolder is the target.
 
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -80,7 +81,7 @@ class Config:
 
 def config_file(start: Path) -> Path | None:
     """The nearest `pyproject.toml` that carries a `[tool.blusher]` table, or None."""
-    directory = start if start.is_dir() else start.parent
+    directory = search_folder(start if start.is_dir() else start.parent)
 
     for candidate_directory in (directory, *directory.parents):
         candidate = candidate_directory / CONFIG_FILE_NAME
@@ -91,12 +92,27 @@ def config_file(start: Path) -> Path | None:
     return None
 
 
+def search_folder(folder: Path) -> Path:
+    """The folder made absolute, following links only as far as the last `..`.
+
+    A linked folder keeps the table of the path as named. A `..` means what the filesystem says it
+    means, so the part up to the last one is resolved rather than collapsed as text.
+    """
+    parts = folder.parts
+
+    if ".." in parts:
+        cut = len(parts) - parts[::-1].index("..")
+        folder = Path(*parts[:cut]).resolve().joinpath(*parts[cut:])
+
+    return Path(os.path.abspath(folder))
+
+
 def read_table(path: Path) -> dict[str, Any] | None:
     """The `[tool.blusher]` table of one file, or None when it has none; broken TOML is an error."""
     try:
         document = tomllib.loads(path.read_text(encoding="utf-8"))
 
-    except (OSError, tomllib.TOMLDecodeError) as error:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise ConfigError(f"cannot read {path}: {error}") from error
 
     table = document.get(TOOL_KEY, {}).get(TABLE_KEY)
