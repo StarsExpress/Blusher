@@ -86,6 +86,16 @@ jobs:
           test -f commands/check.md
           python -m zipfile -l dist/*.whl | grep -q "blusher/cli.py"
 
+      # Invariant 8: the wheel ships `src/blusher/` and never `tools/`. The listing is read first, so a
+      # wheel that cannot be read fails here instead of passing silently.
+      - name: The wheel never ships tools/
+        run: |
+          listing="$(python -m zipfile -l dist/*.whl)"
+          if grep -q "^tools/" <<< "$listing"; then
+            echo "tools/ is inside the wheel"
+            exit 1
+          fi
+
   # The version-control policy: the branch name, every commit in the range, and the pull-request
   # message. Its own job because Contour needs 3.11+ and the test matrix starts at 3.10, and because
   # the policy is read from the base commit: a branch cannot relax the rule it is judged by.
