@@ -39,10 +39,10 @@ Every task follows these, in this order.
   profile unless the owner asks for that specific change.
 - **Version control follows `.contour/policy.toml`.** The policy states the branch, commit, pull-request
   and merge rules; `contour check` reads it, the global `contour` skill applies it before a commit, and
-  nothing restates it in `CLAUDE.md`. An agent merges only the pull request the owner names and
+  nothing restates it in `AGENTS.md`. An agent merges only the pull request the owner names and
   explicitly asks for.
 - **Record decisions** in `DECISIONS.md` with the reason; how the thing works goes to
-  `ARCHITECTURE.md`. Never record either in `CLAUDE.md`.
+  `ARCHITECTURE.md`. Never record either in `AGENTS.md`.
 - **Serve the next agent**: a behavior change updates `ARCHITECTURE.md` and the matching `TEST_*.md`
   in the same change, and removes the `next_steps/` file once the owner confirms the work is done.
 
