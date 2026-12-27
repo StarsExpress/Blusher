@@ -8,5 +8,5 @@ plus `hook-scope`, `extra-rules`, `dataframe-factories`, `allowed-short-names` a
 validation, plus
 the discovery rules: the nearest table wins, no table
 means the defaults, and a relative start path is made absolute, without
-following links, so discovery walks up to the root. A file that is not UTF-8 is an error. A v0.1.0 table
+following links, so discovery walks up to the root; a `..` after a link follows the filesystem. A file that is not UTF-8 is an error. A v0.1.0 table
 with no `overrides` must keep working.

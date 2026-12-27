@@ -277,3 +277,15 @@ def test_a_pyproject_that_is_not_utf_8_is_an_error(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="cannot read"):
         load_config(tmp_path)
+
+
+def test_dot_dot_after_a_link_follows_the_filesystem(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = write_project(tmp_path / "here", {}, config="[tool.blusher]\nline-length = 90\n")
+    other = write_project(tmp_path / "other", {}, config="[tool.blusher]\nline-length = 110\n")
+    (other / "folder").mkdir()
+    (here / "link").symlink_to(other / "folder", target_is_directory=True)
+    monkeypatch.chdir(here)
+
+    assert load_config(Path("link/..")).line_length == 110
