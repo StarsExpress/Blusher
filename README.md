@@ -13,13 +13,19 @@
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
+Blusher is a **standalone product**: it imports no other checker, shares no engine with one, and reads no other tool's policy file. A project's appearance — style, formatting and naming — is its whole concern, and it runs beside whatever else that project uses without knowing about it.
+
+**What Blusher cares about, beyond line length and organized parentheses:**
+
+- Style — declared type hints without repeated guesses; parallel blocks/branches don't overwhelm readers.
+- Format — no invisible noise: trailing whitespace, tabs, stray line endings.
+- Naming — interpretability isn't sacrificed to over-abbreviation that forces guesses.
+
+**Repeated guesses waste context.**
+
 > **Verified with:** Claude Code 2.1.352 and DeepSeek Harness 0.2.2-rc.5, on 2026-12-18, in real
 > sessions outside this checkout. Running beside a second Stop gate is simulation-only; see
 > [Known limits](#known-limits).
-
-Blusher is a standalone product: it imports no other checker, shares no engine with one, and reads no
-other tool's policy file. A project's appearance — formatting, style and naming — is its whole concern,
-and it runs beside whatever else that project uses without knowing about it.
 
 > [!NOTE]
 > **Blusher VS. Ruff & Black**
