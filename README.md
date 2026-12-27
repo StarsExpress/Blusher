@@ -17,7 +17,7 @@ Blusher is a **standalone product**: it imports no other checker, shares no engi
 
 **What *"appearance"* means to Blusher — beyond line length and organized parentheses:**
 - Style:
-  - Declared type hints **without repeated guesses.**
+  - Declared type hints on every signature, **avoiding repeated guesses.**
   - Parallel blocks/branches don't overwhelm readers.
 - Format: no invisible noise — trailing whitespace, tabs, stray line endings.
 - Naming: interpretability isn't sacrificed to **over-abbreviation that forces guesses.**
