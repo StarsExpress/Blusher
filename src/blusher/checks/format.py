@@ -21,16 +21,18 @@ def run(
 
     for source in sources:
         if source.text is None:
-            findings.append(
-                Finding(
-                    "format",
-                    "unreadable",
-                    source.display,
-                    1,
-                    1,
-                    f"cannot read the file: {source.error}",
-                )
+            finding = Finding(
+                "format",
+                "unreadable",
+                source.display,
+                1,
+                1,
+                f"cannot read the file: {source.error}",
             )
+
+            if finding.rule not in source.ignored:
+                findings.append(finding)
+
             continue
 
         findings.extend(

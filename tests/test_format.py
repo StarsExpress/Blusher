@@ -66,3 +66,9 @@ def test_an_ignored_rule_is_dropped() -> None:
     source = Source("module.py", "value = 1  \n", ignored=frozenset({"trailing-whitespace"}))
 
     assert format_check.run([source]) == []
+
+
+def test_an_ignored_unreadable_source_is_dropped() -> None:
+    source = Source("missing.py", None, "No such file", ignored=frozenset({"unreadable"}))
+
+    assert format_check.run([source]) == []
