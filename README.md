@@ -2,7 +2,7 @@
   <img src="assets/logo.svg" alt="A rose-gold Blusher compact with four pans: Python, format, style and names." width="240">
 </p>
 
-# Blusher: Python Code Style/Format/Names Regulator
+# Blusher: Save Context by Enforcing Clear Python Code
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-plugin-5364F0?logo=deepseek&logoColor=white&labelColor=1F2328&style=plastic)](#deepseek-harness)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white&labelColor=1F2328&style=plastic)](#claude-code)
@@ -13,13 +13,20 @@
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
+Blusher is a **standalone product**: it imports no other checker, shares no engine with one, and reads no other tool's policy file. A project's appearance is its whole concern, and it runs beside whatever else that project uses without knowing about it.
+
+**What *"appearance"* means to Blusher — beyond line length and organized parentheses:**
+- Style:
+  - Declared type hints on every signature, **avoiding repeated guesses.**
+  - Parallel blocks/branches don't overwhelm readers.
+- Format: no invisible noise — trailing whitespace, tabs, stray line endings.
+- Naming: interpretability isn't sacrificed to **over-abbreviation that forces guesses.**
+
+**Repeated guesses waste context.**
+
 > **Verified with:** Claude Code 2.1.352 and DeepSeek Harness 0.2.2-rc.5, on 2026-12-18, in real
 > sessions outside this checkout. Running beside a second Stop gate is simulation-only; see
 > [Known limits](#known-limits).
-
-Blusher is a standalone product: it imports no other checker, shares no engine with one, and reads no
-other tool's policy file. A project's appearance — formatting, style and naming — is its whole concern,
-and it runs beside whatever else that project uses without knowing about it.
 
 > [!NOTE]
 > **Blusher VS. Ruff & Black**
