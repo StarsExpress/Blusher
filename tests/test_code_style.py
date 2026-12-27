@@ -129,6 +129,17 @@ def test_a_skipped_folder_is_not_read(tmp_path: Path) -> None:
     assert check_code_style.check_files([skipped], root=tmp_path) == []
 
 
+def test_only_the_root_experiments_folder_is_skipped(tmp_path: Path) -> None:
+    at_root = tmp_path / "experiments" / "module.py"
+    nested = tmp_path / "src" / "experiments" / "module.py"
+
+    for path in (at_root, nested):
+        path.parent.mkdir(parents=True)
+        path.write_text("print(1)\n", encoding="utf-8")
+
+    assert check_code_style.find_python_files(tmp_path) == [nested]
+
+
 def test_update_baseline_refuses_a_file_list() -> None:
     with pytest.raises(SystemExit):
         check_code_style.main(["--update-baseline", "src/blusher/hook.py"])

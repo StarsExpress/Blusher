@@ -146,12 +146,13 @@ paste into your project's `AGENTS.md`:
 ```markdown
 ## Appearance Check
 
-After editing Python files, run `blusher check <files>` and fix every finding.
+After editing Python files, run `blusher check <file>` once for each edited file and fix every finding.
+Skip paths that `[tool.blusher]` excludes, because a file named directly is checked anyway.
 Exit code 2 means the check did not run, not that the code is clean.
 ```
 
 This route is an instruction the agent is asked to follow. It has no hook to block a turn, unlike the
-two plugins; the agent follows it because it is written there.
+two plugins.
 
 ## Use
 
@@ -192,7 +193,8 @@ blusher check --content --path src/app.py < /tmp/edit.py
 
 ## Configure
 
-Settings live in `[tool.blusher]` in `pyproject.toml`, the nearest table wins whole:
+Settings live in `[tool.blusher]` in `pyproject.toml`. Walking up from the checked path, Blusher takes the
+nearest table whole:
 
 ```toml
 [tool.blusher]

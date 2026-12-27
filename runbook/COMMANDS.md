@@ -23,7 +23,8 @@ PYTHONPATH=src python3 -m blusher check --content --path src/blusher/cli.py < /t
 ```
 
 Blusher checks Blusher's own `[tool.blusher]` table this way; a finding is a bug in either the code or
-the rules, never a reason to exclude a folder.
+the rules, never a reason to exclude a folder. The one excluded folder is the root `experiments/`, which
+holds deliberately messy code.
 
 ## Install For A Hook
 

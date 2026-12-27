@@ -44,11 +44,13 @@ hook-scope = "repository"
 
 ## Claude Code
 
-Install it from "Dual Install" in the README; the plugin registers the `PostToolUse` marker, the Stop
-hook and `/check`. A project that
-prefers its own settings can copy `hooks/hooks.json` and `scripts/check.py` into its `.claude/`
-instead. `scripts/check.py` is a thin launcher: it imports `blusher` and says so in a `systemMessage`
-when the package is missing, so a plugin without its package never blocks a session.
+Install it from "Dual Install" in the README; the plugin registers the `PostToolUse` marker, the
+Stop hook and `/check`. A project that prefers its own settings can copy `scripts/check.py` to
+`.claude/check.py`, then merge the `hooks` object of `hooks/hooks.json` into
+`.claude/settings.json`, replacing `${CLAUDE_PLUGIN_ROOT}/scripts/check.py` with
+`${CLAUDE_PROJECT_DIR}/.claude/check.py`. `scripts/check.py` is a thin launcher: it imports
+`blusher` and says so in a `systemMessage` when the package is missing, so a plugin without its
+package never blocks a session.
 
 ## DeepSeek Harness
 
