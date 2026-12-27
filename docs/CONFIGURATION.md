@@ -13,7 +13,7 @@ checks = ["format", "style", "names"]
 | Key | Default | Meaning |
 |---|---|---|
 | `line-length` | 100 | The longest line `style` accepts |
-| `exclude` | `[]` | Glob patterns, matched against each path relative to the walk target |
+| `exclude` | `[]` | Glob patterns, matched against the path and its file name |
 | `checks` | all three | Which checks `blusher check` and the hook run when no flag is given |
 | `hook-scope` | `"changed"` | What the Stop hook checks: the files the session wrote, or `"repository"` |
 | `extra-rules` | `[]` | Opt-in rules to run: `dataframe-name` |
@@ -33,6 +33,10 @@ silent default.
 path = "tests/**"
 ignore = ["type-hints", "abbreviation", "constants-above-functions", "statement-wall"]
 ```
+
+An `exclude` pattern that matches a bare file name applies at any depth. The path it is matched
+against is relative to the folder being walked for `blusher check`, and to the folder of the
+`pyproject.toml` for the Stop hook's changed files. A file named directly is checked anyway.
 
 `path` is matched against the path relative to the folder of the `pyproject.toml` that carries the
 table, so a pattern means the same thing whichever folder is the target. Every matching entry
