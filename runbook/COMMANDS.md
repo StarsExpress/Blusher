@@ -84,6 +84,15 @@ installed globally, so a fresh session has it without anything vendored here. CI
 in its own `contour` job — its own because Contour needs Python 3.11+ and the test matrix starts at
 3.10. `--strict` is the tightening step: leave it off until the repository is clean.
 
+Every `contour check` run also prints one line on stderr naming the skill version it expects. That line
+is a notice, not a finding: the exit code, `--strict` and `--json` are unchanged. The loaded skill
+carries its own `Contour skill version` line, compares the two and stops to ask before acting on a
+policy it might predate. Nothing is vendored here, so when it fires the plugin pin is the only thing to
+move: the `@contour/dsh-plugin-contour` entry in the DSH profile's `package.json`
+(`~/.dsh/profiles/<profile>/package.json`) for a DSH session, or `claude plugin update contour@contour`
+for a Claude Code one, which keeps its own record in `~/.claude/plugins/installed_plugins.json` rather
+than a pin to edit by hand.
+
 A squash landing cannot be fast-forwarded, so `sync.after_merge = "reset"` and the catch-up is:
 
 ```bash

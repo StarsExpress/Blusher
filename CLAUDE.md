@@ -18,7 +18,8 @@ Then `runbook/README.md` routes you to the file for the task at hand.
 ## Working On Something
 
 Work moves in one direction: discuss it in `runbook/discussions/`, the owner decides and moves the file
-into `runbook/next_steps/`, then implement only that file. Never act on a `discussions/` file. When the
+into `runbook/next_steps/`, then implement only that file (the one exception, addressing a pull-request review, is in
+`runbook/INVARIANTS.md`). Never act on a `discussions/` file. When the
 owner confirms the work is done, delete the plan file in the same turn.
 
 ## Commands

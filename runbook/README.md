@@ -42,7 +42,8 @@ discussions/<TOPIC>.md   →   next_steps/<TOPIC>.md   →   code + tests + runb
   starts from a discussion.
 - **Decide, then move the file.** When the owner decides, the same file moves into `next_steps/` with
   `mv`, keeping its name; the decision it records is now the work order.
-- **Execute only what is named.** Work on the file in `next_steps/` the owner names, and nothing else.
+- **Execute only what is named.** Work on the file in `next_steps/` the owner names, and nothing else
+  (the one exception, addressing a pull-request review, is in `INVARIANTS.md`, "Working Rules").
   A session that finds two plausible plan files asks; it does not pick.
 - **Delete after the owner confirms.** When the owner says the work is done (the gate passed, the
   report was accepted), delete the plan file in that same turn. Do not archive it, do not mark it
