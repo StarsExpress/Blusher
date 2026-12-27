@@ -21,7 +21,7 @@ Every task follows these, in this order.
   decided.
 - **Done means the gate passes**, over the whole repository and never a single test file:
   `python -m tools.check_code_style` and `python -m pytest -q`. CI runs them on every push and adds the
-  3.10–3.14 matrix plus the wheel build on a pull request.
+  3.10–3.14 matrix on a pull request; the wheel build runs on every push and on every pull request.
 - **The product boundary is `src/blusher/`**. `tools/` never ships. The house style tool is a dev tool;
   the product's `style` check carries its own copy of the rules.
 - **Tests**: add the test where `runbook/tests/INDEX.md` points. A new test script ships with its
