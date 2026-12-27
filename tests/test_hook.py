@@ -359,3 +359,11 @@ def test_write_feedback_still_marks_the_file_for_the_stop_hook(
 
     assert decision is not None
     assert decision["decision"] == "block"
+
+
+def test_broken_toml_warns_instead_of_crashing(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path, {"module.py": CLEAN_MODULE}, config="[tool.blusher\n")
+    decision = call_hook(monkeypatch, tmp_path)
+
+    assert decision is not None
+    assert "could not run" in decision["systemMessage"]

@@ -11,6 +11,7 @@ does not change meaning when a subfolder is the target.
 
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -80,7 +81,8 @@ class Config:
 
 def config_file(start: Path) -> Path | None:
     """The nearest `pyproject.toml` that carries a `[tool.blusher]` table, or None."""
-    directory = (start if start.is_dir() else start.parent).resolve()
+    # Absolute without following links, so a linked folder keeps the table of the path as named.
+    directory = Path(os.path.abspath(start if start.is_dir() else start.parent))
 
     for candidate_directory in (directory, *directory.parents):
         candidate = candidate_directory / CONFIG_FILE_NAME
@@ -96,7 +98,7 @@ def read_table(path: Path) -> dict[str, Any] | None:
     try:
         document = tomllib.loads(path.read_text(encoding="utf-8"))
 
-    except (OSError, tomllib.TOMLDecodeError) as error:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise ConfigError(f"cannot read {path}: {error}") from error
 
     table = document.get(TOOL_KEY, {}).get(TABLE_KEY)

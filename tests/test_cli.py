@@ -293,3 +293,11 @@ def test_a_clean_write_exits_zero_and_prints_nothing(
 
     assert captured.err == ""
     assert captured.out == ""
+
+
+def test_a_file_that_is_not_utf_8_is_reported_as_unreadable(tmp_path: Path, capsys) -> None:
+    write_project(tmp_path, {})
+    (tmp_path / "module.py").write_bytes(b'name = "\xff"\n')
+
+    assert main(["check", str(tmp_path)]) == 1
+    assert "unreadable" in capsys.readouterr().out

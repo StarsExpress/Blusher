@@ -258,3 +258,22 @@ def test_config_discovery_resolves_relative_paths(tmp_path: Path, monkeypatch: p
 
     assert config_file(Path(".")) is not None
     assert load_config(Path(".")).line_length == 110
+
+
+def test_a_linked_folder_keeps_the_table_of_the_path_as_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = write_project(tmp_path / "project", {}, config="[tool.blusher]\nline-length = 110\n")
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (project / "shared").symlink_to(shared, target_is_directory=True)
+    monkeypatch.chdir(project)
+
+    assert load_config(Path("shared")).line_length == 110
+
+
+def test_a_pyproject_that_is_not_utf_8_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_bytes(b"[tool.blusher]\n# \xff\n")
+
+    with pytest.raises(ConfigError, match="cannot read"):
+        load_config(tmp_path)

@@ -135,7 +135,7 @@ def load_sources(
         try:
             text = read_text(path)
 
-        except OSError as error:
+        except (OSError, UnicodeDecodeError) as error:
             sources.append(Source(display, None, str(error), ignored))
             continue
 
