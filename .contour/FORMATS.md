@@ -29,8 +29,9 @@ merges.
 
 The title and the body are separate pieces, and Contour 1.5.0 documents them that way: the title is
 the first line of the message file, one blank line follows, and the body starts at its first section
-heading. `contour check --message <file> --as pr` reads that one file, so the check sees exactly what
-GitHub will.
+heading. `contour check --message <file> --as pr` reads that one file. In CI the file is built from the
+real pull-request title and body, so the check sees what GitHub sees; on the command line, submit line
+1 as the title and everything after the blank line as the body.
 
 Title:
 
