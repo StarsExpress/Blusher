@@ -25,7 +25,15 @@ merges.
 `contour check` — no violations.
 ```
 
-## A pull-request title
+## A pull request
+
+The title and the body are separate pieces, and Contour 1.5.0 documents them that way: the title is
+the first line of the message file, one blank line follows, and the body starts at its first section
+heading. `contour check --message <file> --as pr` reads that one file. In CI the file is built from the
+real pull-request title and body, so the check sees what GitHub sees; on the command line, submit line
+1 as the title and everything after the blank line as the body.
+
+Title:
 
 ```text
 feat: exempted `visit_` methods from `names`.
@@ -35,12 +43,7 @@ feat: exempted `visit_` methods from `names`.
 `add_period.pr_title` supplies the period. Because the landing is a squash, this title is also the
 subject the trunk will carry: the commits on `dev` stay free, but the one that lands does not.
 
-## A pull request
-
-The three headings are `prs.body_sections`, in that order. Extra headings are allowed; the three must
-carry text, because a section counts only once something follows it. The heading level is not judged —
-`##` and `###` both pass `contour check` — so this page uses `###` to nest the example under its own
-heading.
+Body:
 
 ```markdown
 ### Summary
@@ -53,6 +56,11 @@ heading.
 ### Verification
 `python3 -m tools.check_code_style && python3 -m pytest -q` — every test passed.
 ```
+
+The three headings are `prs.body_sections`, in that order. Extra headings are allowed; the three must
+carry text, because a section counts only once something follows it. The heading level is not judged —
+`##` and `###` both pass `contour check` — so this page uses `###` to nest the example under its own
+heading.
 
 There is no `Caveats` heading: this repository's changes are style and naming rules, where "what could
 go wrong" is the finding the rule reports, not a risk of shipping. When something genuinely was not
