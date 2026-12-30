@@ -24,8 +24,8 @@ Blusher is a **standalone product**: it imports no other checker, shares no engi
 
 **Repeated guesses waste context.**
 
-> **Verified with:** Claude Code 2.1.352 and DeepSeek Harness 0.2.2-rc.5, on 2026-12-18, in real
-> sessions outside this checkout. Running beside a second Stop gate is simulation-only; see
+> **Verified with:** Claude Code 2.1.352 on 2026-12-18 and DeepSeek Harness 0.3.0-rc.1 on 2026-12-29,
+> in real sessions outside this checkout. Running beside a second Stop gate is simulation-only; see
 > [Known limits](#known-limits).
 
 > [!NOTE]
@@ -127,6 +127,10 @@ inside Claude Code, not in a shell:
 
 The same hooks through the bundle in `dsh/`, without cloning. Pin a tag (easy to read) or a commit
 (cannot move):
+
+> [!WARNING]
+> The bundle needs DeepSeek Harness 0.3.0-rc.1. The `v1.1.0` tag carries the bridge for 0.2.2-rc.5,
+> which 0.3.0-rc.1 refuses: on that version, install a commit that pins the 0.3.0-rc.1 bridge.
 
 ```bash
 # A tag, easy to read.
