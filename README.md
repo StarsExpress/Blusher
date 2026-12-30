@@ -9,7 +9,7 @@
 [![AGENTS.md](https://img.shields.io/badge/AGENTS.md-friendly-2EA043?labelColor=1F2328&style=plastic)](#agentsmd)
 [![CI](https://img.shields.io/github/actions/workflow/status/StarsExpress/Blusher/ci.yml?branch=main&style=plastic)](https://github.com/StarsExpress/Blusher/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB&style=plastic)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue&style=plastic)](https://github.com/StarsExpress/Blusher/releases)
+[![Version](https://img.shields.io/badge/version-1.1.1-blue&style=plastic)](https://github.com/StarsExpress/Blusher/releases)
 
 <!-- The version badge moves with blusher/__init__.py's __version__. -->
 
@@ -24,8 +24,8 @@ Blusher is a **standalone product**: it imports no other checker, shares no engi
 
 **Repeated guesses waste context.**
 
-> **Verified with:** Claude Code 2.1.352 and DeepSeek Harness 0.2.2-rc.5, on 2026-12-18, in real
-> sessions outside this checkout. Running beside a second Stop gate is simulation-only; see
+> **Verified with:** Claude Code 2.1.352 on 2026-12-18 and DeepSeek Harness 0.3.0-rc.1 on 2026-12-29,
+> in real sessions outside this checkout. Running beside a second Stop gate is simulation-only; see
 > [Known limits](#known-limits).
 
 > [!NOTE]
@@ -98,7 +98,7 @@ The package carries the checks, and every route needs it. A plugin adds the wiri
 Blusher is not on PyPI. Install a tag, so the checks change only when you decide they should:
 
 ```bash
-pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v1.1.0"
+pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v1.1.1"
 ```
 
 On Python 3.10 the `tomli` dependency is installed for you.
@@ -128,9 +128,13 @@ inside Claude Code, not in a shell:
 The same hooks through the bundle in `dsh/`, without cloning. Pin a tag (easy to read) or a commit
 (cannot move):
 
+> [!NOTE]
+> The bundle needs DeepSeek Harness 0.3.0-rc.1. Tags before `v1.1.1` carry an older bridge that it
+> refuses.
+
 ```bash
 # A tag, easy to read.
-dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#v1.1.0&path:/dsh"
+dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#v1.1.1&path:/dsh"
 
 # A commit hash, which cannot move.
 dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#<full-40-character-sha>&path:/dsh"

@@ -16,6 +16,10 @@ dist/
 # Tarballs packed from the DSH bundle, for a local install; the patch itself is tracked now.
 dsh/dist/
 
+# Installed while packing and testing the bundle. The lockfile records that tree for this checkout
+# only: it does not pin what a git install resolves.
+dsh/node_modules/
+
 # Show two work-tracking folders publicly, but keep every file inside them local-only.
 # Only `.gitkeep` placeholder is tracked.
 # Order matters: re-include the folder, ignore its contents, then re-include `.gitkeep`.

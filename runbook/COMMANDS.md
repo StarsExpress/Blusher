@@ -52,7 +52,7 @@ missing package is reported as a `systemMessage`, never as a block.
 ## The DSH Bundle
 
 ```bash
-dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#v1.1.0&path:/dsh"
+dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#v1.1.1&path:/dsh"
 ```
 
 The bundle's patch carries no path: `dsh/lib/index.js` resolves `hooks.json` from its own install

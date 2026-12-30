@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import sys
 
-INSTALL_HINT = 'pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v1.1.0"'
+INSTALL_HINT = 'pip install "blusher @ git+https://github.com/StarsExpress/Blusher@v1.1.1"'
 
 
 def missing_message() -> str:

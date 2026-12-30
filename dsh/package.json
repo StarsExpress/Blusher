@@ -1,6 +1,6 @@
 {
   "name": "@blusher/dsh-plugin-blusher",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Runs Blusher's hooks during DeepSeek Harness sessions.",
@@ -21,7 +21,7 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/dsh-hooks-claude-code": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-hook-protocol": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-hooks-claude-code": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-hook-protocol": "0.3.0-rc.1"
   }
 }

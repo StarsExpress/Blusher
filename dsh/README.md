@@ -15,9 +15,13 @@ DSH session. This folder is a DSH bundle that runs the same hook through
 
 From a pinned tag or commit, without cloning:
 
+> [!NOTE]
+> The bundle needs DeepSeek Harness 0.3.0-rc.1. Tags before `v1.1.1` carry an older bridge that it
+> refuses.
+
 ```bash
 # A tag, easy to read.
-dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#v1.1.0&path:/dsh"
+dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#v1.1.1&path:/dsh"
 
 # A commit hash, which cannot move.
 dsh plugin --profile web add "git+https://github.com/StarsExpress/Blusher.git#<full-40-character-sha>&path:/dsh"
