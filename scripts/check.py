@@ -2,6 +2,11 @@
 
 The plugin carries the wiring; the checks are the `blusher` package. Without it, this script says so in
 a `systemMessage` and exits 0, because a missing install is not a finding and must never block a turn.
+
+The contour gate's profile-wide hook also calls this script, with `--fast` for its mid-turn subset.
+This repository's own gate is `python3 -m tools.check_code_style && python3 -m pytest -q`, so both
+modes of the wrapper ignore extra arguments and run the same hook: a flag meant for another
+repository's check script is not a Blusher finding.
 """
 
 from __future__ import annotations
@@ -32,7 +37,14 @@ def main() -> int:
 
         return 0
 
-    return blusher_main(["hook", *sys.argv[1:]])
+    # The wrapper's own flag is `--mark`; anything else is the caller's, and a foreign flag (the
+    # contour gate's `--fast`) must not kill the run, so only the wrapper's is forwarded.
+    hook_arguments = ["hook"]
+
+    if "--mark" in sys.argv[1:]:
+        hook_arguments.append("--mark")
+
+    return blusher_main(hook_arguments)
 
 
 if __name__ == "__main__":

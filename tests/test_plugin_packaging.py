@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 import struct
+import subprocess
+import sys
 from pathlib import Path
 
 import blusher
@@ -124,3 +126,16 @@ def test_the_dsh_patch_can_be_installed_from_git() -> None:
     assert manifest["name"] in patch, "the patch must insert the package by its own name"
     assert "/Users/" not in patch, "an absolute path would break a git install"
     assert (DSH / "lib" / "index.js").is_file(), "the bundle entry point is missing"
+
+
+def test_the_check_wrapper_ignores_a_foreign_flag() -> None:
+    """The contour gate calls this script with `--fast`; a flag not ours must not kill the hook."""
+    completed = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check.py"), "--fast"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert "unrecognized arguments" not in completed.stderr

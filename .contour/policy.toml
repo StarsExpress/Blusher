@@ -21,6 +21,11 @@ subject_max = 72
 # Load-bearing: the default demands `Why:` and `Verification:` sections, and our bodies are bullets.
 body_required = []
 allow_direct_to_default = false
+# Contour 1.6.0: the Co-authored-by trailer names the model that did the work, and this list holds
+# every address the models this repository works with sign with. An address missing here stops the
+# model, so each is added when a new model first signs work; the address has to reach main before CI
+# stops reporting it.
+agents = ["glm-5.3-flash@users.noreply.github.com"]
 
 [prs]
 base = "default"
